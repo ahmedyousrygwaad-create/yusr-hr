@@ -738,18 +738,18 @@
       <!-- External Fingerprint Sheet Upload -->
       <div class="card">
         <div class="card-header">
-          <h3>رفع شيت بصمة خارجي (CSV / TXT / TSV)</h3>
+          <h3>رفع شيت بصمة خارجي (Excel / CSV / TXT / TSV)</h3>
           <div class="actions">
             <button type="button" class="btn btn-outline" id="btn-download-att-template">تحميل نموذج شيت البصمة CSV</button>
           </div>
         </div>
         <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">
-          الأعمدة المدعومة في الشيت الخارجي: <strong>الكود</strong> (أو الاسم)، <strong>التاريخ/الوقت</strong>، <strong>الحالة/الحركة</strong> (حضور / انصراف / غياب / إجازة)، <strong>أيام الحضور</strong>، <strong>أيام الغياب</strong>، <strong>ساعات الإضافي</strong>، <strong>الحوافز</strong>، <strong>الموقع</strong>، <strong>أيام الجزاء</strong>. الملف لازم يكون UTF-8 عشان العربي يظهر صح.
+          الأعمدة المدعومة في الشيت الخارجي: <strong>الكود</strong> (أو الاسم)، <strong>التاريخ/الوقت</strong>، <strong>الحالة/الحركة</strong> (حضور / انصراف / غياب / إجازة)، <strong>أيام الحضور</strong>، <strong>أيام الغياب</strong>، <strong>ساعات الإضافي</strong>، <strong>الحوافز</strong>، <strong>الموقع</strong>، <strong>أيام الجزاء</strong>. الملف لازم يكون UTF-8 عشان العربي يظهر صح. وكمان بيقبل ملفات إكسيل (.xlsx) زي ما هي، ويقرا عمودي وقت الحضور ووقت الانصراف لو موجودين، وبيديك معاينة قبل التنفيذ.
         </p>
         <div class="form-grid" style="align-items:end">
           <div class="form-group">
             <label>اختر ملف شيت البصمة من الجهاز</label>
-            <input type="file" id="att-sheet-file" accept=".csv,.txt,.tsv" />
+            <input type="file" id="att-sheet-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" />
           </div>
           <div class="form-group">
             <label>طريقة مطابقة الموظف</label>
@@ -760,9 +760,10 @@
             </select>
           </div>
           <div class="form-group">
-            <button type="button" class="btn btn-teal" id="btn-import-att-sheet">استيراد وتطبيق شيت البصمة</button>
+            <button type="button" class="btn btn-teal" id="btn-pick-att-sheet">اقرأ الشيت واعمل معاينة</button>
           </div>
         </div>
+        <div id="att-sheet-preview"></div>
       </div>
 
       <!-- Live Search by Name or Code + Attendance & Payroll Tracking Table -->
@@ -1089,6 +1090,28 @@
             <tbody id="wait-table-body"></tbody>
           </table>
         </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>استيراد شيت الويت ليست من Excel</h3>
+          <div class="actions">
+            <button type="button" class="btn btn-outline" id="btn-wait-template">تحميل نموذج شيت الويت ليست CSV</button>
+          </div>
+        </div>
+        <div id="wait-feedback" class="feedback-banner"></div>
+        <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">
+          ارفع شيت المتقدمين (.xlsx أو CSV): <strong>رقم الطلب</strong> (اختياري)، <strong>الاسم</strong>، <strong>الهاتف</strong>، <strong>الوظيفة</strong>، <strong>الخبرة</strong>، <strong>الحالة</strong>. البرنامج يطابق الأعمدة بالعربي، يتخطى المكرر بنفس رقم الهاتف، ويولّد رقم طلب لو مش موجود، وبعدين يعرض معاينة قبل ما يضيف.
+        </p>
+        <div class="form-grid" style="align-items:end">
+          <div class="form-group">
+            <label>اختر ملف شيت المتقدمين</label>
+            <input type="file" id="wait-sheet-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" />
+          </div>
+          <div class="form-group">
+            <button type="button" class="btn btn-teal" id="btn-pick-wait-sheet">اقرأ الشيت واعمل معاينة</button>
+          </div>
+        </div>
+        <div id="wait-import-preview"></div>
       </div>
     </section>
 
@@ -5800,6 +5823,531 @@
 
   window.openAllPayslips = openAllPayslips;
   window.downloadSlipPng = downloadSlipPng;
+})();
+
+</script>
+<script>
+/* ================= استيراد شيت البصمة الخارجي + شيت الويت ليست (بدون أي مكتبة خارجية) ================= */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  function norm(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u0640\u064B-\u0652\u200f\u200e]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/[\s\-_\/\\.,:;()]+/g, '')
+      .toLowerCase().trim();
+  }
+  function pad2(n) { n = Number(n) || 0; return (n < 10 ? '0' : '') + n; }
+  function numOf(v) {
+    if (v == null || v === '') return null;
+    var s = String(v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })
+      .replace(/[,\s]/g, '').replace(/[^\d.\-]/g, '');
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+  /* ---------- قراءة الملف: xlsx عبر قارئ البرنامج، أو CSV/TXT/TSV ---------- */
+  function csvRows(text) {
+    text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    var lines = text.split('\n');
+    var head = lines[0] || '';
+    var delim = head.indexOf('\t') >= 0 ? '\t' : (head.indexOf(';') >= 0 ? ';' : ',');
+    return lines.filter(function (l) { return l.trim() !== ''; }).map(function (line) {
+      var out = [], cur = '', q = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line.charAt(i);
+        if (q) {
+          if (ch === '"') { if (line.charAt(i + 1) === '"') { cur += '"'; i++; } else { q = false; } }
+          else { cur += ch; }
+        } else if (ch === '"') { q = true; }
+        else if (ch === delim) { out.push(cur); cur = ''; }
+        else { cur += ch; }
+      }
+      out.push(cur);
+      return out.map(function (c) { return String(c).trim(); });
+    });
+  }
+
+  function readAnySheet(file, cb) {
+    var name = String(file.name || '').toLowerCase();
+    if (/\.(xlsx|xlsm)$/.test(name)) {
+      if (typeof window.__xlsxSheets !== 'function') { cb(null, 'قارئ ملفات الإكسيل مش متاح في النسخة دي، حوّل الشيت CSV وجرّب تاني.'); return; }
+      var fr = new FileReader();
+      fr.onload = function (e) {
+        try { cb(window.__xlsxSheets(new Uint8Array(e.target.result)), null); }
+        catch (ex) { cb(null, 'الملف مش مقروء كإكسيل (' + (ex && ex.message ? ex.message : ex) + ').'); }
+      };
+      fr.onerror = function () { cb(null, 'مش قادر أقرا الملف من الجهاز.'); };
+      fr.readAsArrayBuffer(file);
+      return;
+    }
+    if (/\.(xls)$/.test(name)) { cb(null, 'صيغة .xls القديمة مش مدعومة. افتح الشيت في إكسيل واعمله Save As → .xlsx أو CSV.'); return; }
+    var tr = new FileReader();
+    tr.onload = function (e) { cb([{ name: file.name, rows: csvRows(e.target.result) }], null); };
+    tr.onerror = function () { cb(null, 'مش قادر أقرا الملف من الجهاز.'); };
+    tr.readAsText(file, 'utf-8');
+  }
+
+  function pickSheet(sheets) {
+    if (!sheets || !sheets.length) return null;
+    for (var i = 0; i < sheets.length; i++) {
+      var rows = (sheets[i].rows || []).filter(function (r) { return r && r.some(function (c) { return String(c || '').trim() !== ''; }); });
+      if (rows.length >= 2) return { name: sheets[i].name, rows: rows };
+    }
+    return sheets[0] ? { name: sheets[0].name, rows: sheets[0].rows || [] } : null;
+  }
+
+  /* ---------- التواريخ: سيريال إكسيل أو نص ---------- */
+  function serialParts(n) {
+    var days = Math.floor(n), frac = n - days;
+    var d = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
+    var mins = Math.round(frac * 1440);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), hh: Math.floor(mins / 60) % 24, mm: mins % 60 };
+  }
+  function dt(v) {
+    if (v == null || v === '') return '';
+    var s = String(v).trim();
+    if (/^\d{5}(\.\d+)?$/.test(s)) {
+      var p = serialParts(Number(s));
+      return p.y + '-' + pad2(p.m) + '-' + pad2(p.d) + ' ' + pad2(p.hh) + ':' + pad2(p.mm);
+    }
+    var m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?/);
+    if (m) return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]) + ' ' + pad2(m[4] || 0) + ':' + pad2(m[5] || 0);
+    m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?/);
+    if (m) return m[3] + '-' + pad2(m[2]) + '-' + pad2(m[1]) + ' ' + pad2(m[4] || 0) + ':' + pad2(m[5] || 0);
+    return '';
+  }
+  function timeOnly(v) {
+    if (v == null || v === '') return '';
+    var s = String(v).trim();
+    if (/^0?\.\d+$/.test(s)) { var p = serialParts(Number(s)); return pad2(p.hh) + ':' + pad2(p.mm); }
+    var m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?/);
+    if (m) return pad2(m[1]) + ':' + pad2(m[2]);
+    if (/^\d{5}(\.\d+)?$/.test(s)) { var q = serialParts(Number(s)); return pad2(q.hh) + ':' + pad2(q.mm); }
+    return '';
+  }
+  function combine(dateVal, timeVal) {
+    var d = dt(dateVal), t = timeOnly(timeVal);
+    if (d && t) return d.slice(0, 10) + ' ' + t;
+    if (d) return d;
+    if (t) return t;
+    var raw = dt(String(timeVal || '')) || '';
+    return raw;
+  }
+
+  /* ---------- مطابقة أعمدة عن طريق الأسماء ---------- */
+  function findCol(headerNorm, aliases, skip) {
+    for (var a = 0; a < aliases.length; a++) {
+      var al = aliases[a];
+      for (var i = 0; i < headerNorm.length; i++) {
+        var h = headerNorm[i];
+        if (!h || h.indexOf(al) === -1) continue;
+        if (skip && skip(h, i)) continue;
+        return i;
+      }
+    }
+    return -1;
+  }
+  var NOT_TIME = function (h) { return h.indexOf('ايام') !== -1 || h.indexOf('عدد') !== -1 || h.indexOf('ساعات') !== -1 || h.indexOf('days') !== -1; };
+
+  var A = {
+    code: ['كودالموظف', 'كودالعامل', 'كودالموظف', 'كود', 'الكود', 'رقمالموظف', 'رقمالمستخدم', 'empcode', 'employeeid', 'userid', 'userid', 'acno', 'acno', 'id', 'no', 'number', 'رقم'],
+    name: ['اسم الموظف', 'اسمالموظف', 'الاسم', 'اسم', 'employee', 'empname', 'name'],
+    date: ['تاريخ', 'التاريخ', 'يوم', 'date', 'day'],
+    time: ['وقت', 'الوقت', 'ساعه', 'ساعة', 'time', 'clock'],
+    datetime: ['تاريخالوقت', 'التاريخوالوقت', 'datetime', 'punchtime', 'punch', 'timestamp'],
+    type: ['نوعالحركه', 'نوعالحركة', 'الحاله', 'الحالة', 'الحركه', 'الحركة', 'حضوروانصراف', 'نوع', 'type', 'status', 'inout', 'state', 'mode'],
+    inT: ['وقتالحضور', 'الحضور', 'حضور', 'دخول', 'checkin', 'clockin', 'timein', 'in'],
+    outT: ['وقتالانصراف', 'الانصراف', 'انصراف', 'خروج', 'checkout', 'clockout', 'timeout', 'out'],
+    loc: ['الموقع', 'موقع', 'الفرع', 'فرع', 'الجهاز', 'جهاز', 'location', 'branch', 'device', 'terminal'],
+    present: ['ايامالحضور', 'ايامحضور', 'حضورايام', 'presentdays', 'present', 'workeddays'],
+    absent: ['ايامالغياب', 'ايامغياب', 'الغياب', 'غياب', 'absentdays', 'absent'],
+    ot: ['ساعاتالاضافي', 'الاضافي', 'اضافي', 'اوفرتايم', 'overtime', 'othours'],
+    bonus: ['الحوافز', 'حوافز', 'حافز', 'bonus', 'incentive'],
+    pen: ['ايامالجزاء', 'الجزاء', 'جزاء', 'جزاءات', 'penalty', 'penaltydays'],
+    note: ['ملاحظات', 'ملاحظة', 'note', 'notes', 'remark']
+  };
+
+  function mapHeader(row) {
+    var hn = row.map(norm);
+    return {
+      code: findCol(hn, A.code), name: findCol(hn, A.name), date: findCol(hn, A.date),
+      time: findCol(hn, A.time), datetime: findCol(hn, A.datetime), type: findCol(hn, A.type),
+      inT: findCol(hn, A.inT, NOT_TIME), outT: findCol(hn, A.outT, NOT_TIME), loc: findCol(hn, A.loc),
+      present: findCol(hn, A.present), absent: findCol(hn, A.absent), ot: findCol(hn, A.ot),
+      bonus: findCol(hn, A.bonus), pen: findCol(hn, A.pen), note: findCol(hn, A.note)
+    };
+  }
+
+  function headerRowIndex(rows) {
+    var keys = ['كود', 'اسم', 'تاريخ', 'وقت', 'code', 'name', 'date', 'time', 'id', 'حضور'];
+    var limit = Math.min(rows.length, 12);
+    for (var i = 0; i < limit; i++) {
+      var hn = (rows[i] || []).map(norm).join('|');
+      for (var k = 0; k < keys.length; k++) { if (hn.indexOf(norm(keys[k])) !== -1) return i; }
+    }
+    return 0;
+  }
+
+  function matchEmp(code, name, mode) {
+    var c = String(code || '').trim().toLowerCase(), n = String(name || '').trim().toLowerCase();
+    var list = (state.employees || []);
+    var hit = null;
+    if (mode !== 'name_only' && c) {
+      hit = list.find(function (e) { return String(e.code || '').trim().toLowerCase() === c; });
+      if (hit) return hit;
+      if (mode === 'code_or_name') {
+        hit = list.find(function (e) { return String(e.code || '').trim().toLowerCase().replace(/^0+/, '') === c.replace(/^0+/, ''); });
+        if (hit) return hit;
+      }
+    }
+    if (mode !== 'code_only' && n) {
+      hit = list.find(function (e) { return String(e.name || '').trim().toLowerCase() === n; });
+      if (hit) return hit;
+      hit = list.find(function (e) { return n.length > 3 && String(e.name || '').trim().toLowerCase().indexOf(n) !== -1; });
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function typeOf(v) {
+    var t = norm(v);
+    if (!t) return '';
+    if (t.indexOf('انصراف') !== -1 || t.indexOf('خروج') !== -1 || t.indexOf('out') !== -1) return 'انصراف بالبصمة';
+    if (t.indexOf('غياب') !== -1 || t.indexOf('absent') !== -1) return 'يوم غياب';
+    if (t.indexOf('اجازه') !== -1 || t.indexOf('leave') !== -1) return 'إجازة أسبوعية';
+    if (t.indexOf('حضور') !== -1 || t.indexOf('دخول') !== -1 || t.indexOf('in') !== -1) return 'حضور بالبصمة';
+    return '';
+  }
+
+  /* ---------- بناء خطة الاستيراد ---------- */
+  function planAttendance(sheets, mode) {
+    var sh = pickSheet(sheets);
+    if (!sh) return { error: 'الشيت فاضي.' };
+    var rows = sh.rows;
+    var hi = headerRowIndex(rows);
+    var cols = mapHeader(rows[hi] || []);
+    if (cols.code < 0 && cols.name < 0) return { error: 'مش لاقي عمود كود أو اسم في الشيت (الدور ' + (hi + 1) + ').' };
+    var hasPunch = (cols.date >= 0 && (cols.time >= 0 || cols.datetime >= 0)) || cols.inT >= 0 || cols.outT >= 0;
+    var hasSummary = cols.present >= 0 || cols.absent >= 0 || cols.ot >= 0 || cols.bonus >= 0 || cols.pen >= 0;
+
+    var logs = [], days = [], unmatched = [], dup = 0, empty = 0;
+    var cap = (typeof getWorkDaysPerMonth === 'function') ? getWorkDaysPerMonth() : 26;
+    var seen = {};
+    (state.attendanceLogs || []).forEach(function (a) { seen[norm(a.empCode) + '|' + norm(a.time) + '|' + norm(a.type)] = 1; });
+
+    for (var r = hi + 1; r < rows.length; r++) {
+      var row = rows[r] || [];
+      var code = cols.code >= 0 ? row[cols.code] : '';
+      var name = cols.name >= 0 ? row[cols.name] : '';
+      if (!String(code || '').trim() && !String(name || '').trim()) { empty++; continue; }
+      var emp = matchEmp(code, name, mode);
+      if (!emp) { unmatched.push(String(code || name || '') + ' (سطر ' + (r + 1) + ')'); continue; }
+      var loc = cols.loc >= 0 ? String(row[cols.loc] || '').trim() : '';
+      if (!loc) loc = 'شيت بصمة خارجي';
+      var added = 0;
+
+      if (hasPunch) {
+        var baseDate = cols.date >= 0 ? dt(row[cols.date]) : '';
+        var single = cols.datetime >= 0 ? dt(row[cols.datetime]) : '';
+        var tType = cols.type >= 0 ? typeOf(row[cols.type]) : '';
+
+        var push = function (when, type) {
+          if (!when) return;
+          var key = norm(emp.code) + '|' + norm(when) + '|' + norm(type);
+          if (seen[key]) { dup++; return; }
+          seen[key] = 1;
+          logs.push({ emp: emp, when: when, type: type, loc: loc });
+          added++;
+        };
+
+        if (single) {
+          push(single, tType || 'حضور بالبصمة');
+        } else if (cols.inT >= 0 || cols.outT >= 0) {
+          var tin = cols.inT >= 0 ? combine(row[cols.date], row[cols.inT]) : '';
+          var tout = cols.outT >= 0 ? combine(row[cols.date], row[cols.outT]) : '';
+          push(tin, 'حضور بالبصمة');
+          push(tout, 'انصراف بالبصمة');
+        } else {
+          push(combine(row[cols.date], row[cols.time]), tType || 'حضور بالبصمة');
+        }
+        if (!added && tType === 'يوم غياب' && !hasSummary) {
+          emp.absent = Math.min(cap, Number(emp.absent || 0) + 1);
+        }
+      }
+
+      if (hasSummary) {
+        var d = { emp: emp, loc: loc, absent: null, present: null, ot: null, bonus: null, pen: null };
+        if (cols.absent >= 0) d.absent = numOf(row[cols.absent]);
+        if (cols.present >= 0) d.present = numOf(row[cols.present]);
+        if (cols.ot >= 0) d.ot = numOf(row[cols.ot]);
+        if (cols.bonus >= 0) d.bonus = numOf(row[cols.bonus]);
+        if (cols.pen >= 0) d.pen = numOf(row[cols.pen]);
+        if (d.absent !== null || d.present !== null || d.ot !== null || d.bonus !== null || d.pen !== null) days.push(d);
+      }
+    }
+
+    return {
+      sheet: sh.name, headerRow: hi + 1, cols: cols, hasPunch: hasPunch, hasSummary: hasSummary,
+      logs: logs, days: days, unmatched: unmatched, dup: dup, empty: empty, totalRows: Math.max(0, rows.length - hi - 1)
+    };
+  }
+
+  function colNames(cols) {
+    var map = { code: 'الكود', name: 'الاسم', date: 'التاريخ', time: 'الوقت', datetime: 'التاريخ والوقت', type: 'الحالة/الحركة', inT: 'وقت الحضور', outT: 'وقت الانصراف', loc: 'الموقع/الجهاز', present: 'أيام الحضور', absent: 'أيام الغياب', ot: 'ساعات الإضافي', bonus: 'الحوافز', pen: 'أيام الجزاء', note: 'ملاحظات' };
+    var out = [];
+    Object.keys(cols).forEach(function (k) { if (cols[k] >= 0 && map[k]) out.push(map[k]); });
+    return out;
+  }
+
+  /* ---------- واجهة البصمة ---------- */
+  var attPlan = null;
+
+  function renderAttPreview(plan) {
+    var box = $('att-sheet-preview');
+    if (!box) return;
+    if (plan.error) { box.innerHTML = '<div class="feedback-banner" style="display:block;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c">' + plan.error + '</div>'; return; }
+    var rowsHtml = plan.logs.slice(0, 6).map(function (l) {
+      return '<tr><td>' + l.emp.code + '</td><td>' + l.emp.name + '</td><td>' + l.when + '</td><td>' + l.type + '</td></tr>';
+    }).join('');
+    if (!rowsHtml) {
+      rowsHtml = plan.days.slice(0, 6).map(function (d) {
+        return '<tr><td>' + d.emp.code + '</td><td>' + d.emp.name + '</td><td>حضور: ' + (d.present === null ? '-' : d.present) + '</td><td>غياب: ' + (d.absent === null ? '-' : d.absent) + '</td></tr>';
+      }).join('');
+    }
+    var warn = [];
+    if (plan.unmatched.length) warn.push(plan.unmatched.length + ' صف مش متطابق');
+    if (plan.dup) warn.push(plan.dup + ' حركة مكررة (مش هتتسجل تاني)');
+    if (plan.empty) warn.push(plan.empty + ' صف فاضي');
+    box.innerHTML =
+      '<div class="feedback-banner" style="display:block;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a">' +
+        'الشيت: <strong>' + plan.sheet + '</strong> • صف العناوين: ' + plan.headerRow +
+        ' • صفوف: ' + plan.totalRows +
+        ' • حركات هتتسجل: <strong>' + plan.logs.length + '</strong>' +
+        ' • أعضاء هيتحدّث رصيدهم: <strong>' + plan.days.length + '</strong>' +
+        (warn.length ? ' • ' + warn.join(' • ') : '') +
+      '</div>' +
+      '<div style="font-size:12px;color:var(--muted);margin:6px 0">الأعمدة المفهومة: ' + (colNames(plan.cols).join(' • ') || 'مفيش') + '</div>' +
+      (plan.unmatched.length ? '<div style="font-size:12px;color:#b91c1c;margin:6px 0">صفوف مش متطابقة: ' + plan.unmatched.slice(0, 8).join(' ، ') + '</div>' : '') +
+      (rowsHtml ? '<div class="table-wrap"><table><thead><tr><th>الكود</th><th>الاسم</th><th>التاريخ/الوقت</th><th>الحركة</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' : '') +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
+        '<button type="button" class="btn btn-outline" id="att-sheet-cancel">إلغاء</button>' +
+        '<button type="button" class="btn btn-teal" id="att-sheet-apply">تنفيذ الاستيراد (' + plan.logs.length + ' حركة)</button>' +
+      '</div>';
+    var cancel = $('att-sheet-cancel'), apply = $('att-sheet-apply');
+    if (cancel) cancel.addEventListener('click', function () { attPlan = null; box.innerHTML = ''; });
+    if (apply) apply.addEventListener('click', function () { applyAttendance(); });
+  }
+
+  function applyAttendance(planArg) {
+    var plan = planArg || attPlan;
+    if (!plan || plan.error) return;
+    var cap = (typeof getWorkDaysPerMonth === 'function') ? getWorkDaysPerMonth() : 26;
+    plan.logs.forEach(function (l) {
+      state.attendanceLogs.unshift({
+        id: Date.now() + Math.floor(Math.random() * 100000),
+        time: l.when,
+        empCode: l.emp.code,
+        empName: l.emp.name,
+        type: l.type,
+        method: 'شيت بصمة خارجي',
+        location: l.loc,
+        mapUrl: 'https://maps.google.com/?q=' + encodeURIComponent(l.loc)
+      });
+    });
+    plan.days.forEach(function (d) {
+      var e = d.emp;
+      if (d.absent !== null) e.absent = Math.min(cap, Math.max(0, d.absent));
+      else if (d.present !== null) e.absent = Math.max(0, cap - Math.min(cap, Math.max(0, d.present)));
+      if (d.ot !== null) e.overtime = Math.max(0, d.ot);
+      if (d.bonus !== null) e.bonus = Math.max(0, d.bonus);
+      if (d.pen !== null) e.penaltyDays = Math.max(0, d.pen);
+    });
+    saveState();
+    renderAll();
+    var msg = 'تم استيراد شيت البصمة: ' + plan.logs.length + ' حركة اتسجلت' +
+      (plan.days.length ? ' • ' + plan.days.length + ' عضو اتحدّث رصيد حضوره' : '') +
+      (plan.dup ? ' • ' + plan.dup + ' حركة مكررة اتخطت' : '') +
+      (plan.unmatched.length ? ' • ' + plan.unmatched.length + ' صف مش متطابق' : '');
+    showFeedback('att-feedback', msg, plan.unmatched.length > 0 && !plan.logs.length && !plan.days.length);
+    var box = $('att-sheet-preview');
+    if (box) box.innerHTML = '';
+    attPlan = null;
+  }
+
+  function readAttFile(file) {
+    if (!file) return;
+    var box = $('att-sheet-preview');
+    if (box) box.innerHTML = '<div class="feedback-banner" style="display:block;background:#f8fafc;border:1px solid #cbd5e1;color:#334155">جاري قراءة الملف...</div>';
+    readAnySheet(file, function (sheets, err) {
+      if (err) { if (box) box.innerHTML = '<div class="feedback-banner" style="display:block;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c">' + err + '</div>'; return; }
+      var mode = ($('att-sheet-match-mode') || {}).value || 'code_or_name';
+      var plan = planAttendance(sheets, mode);
+      attPlan = plan;
+      renderAttPreview(plan);
+    });
+  }
+
+  /* ---------- الويت ليست ---------- */
+  var waitPlan = null;
+
+  function planWaitlist(sheets) {
+    var sh = pickSheet(sheets);
+    if (!sh) return { error: 'الشيت فاضي.' };
+    var rows = sh.rows;
+    var hi = headerRowIndex(rows);
+    var hn = (rows[hi] || []).map(norm);
+    var cols = {
+      code: findCol(hn, ['رقمالطلب', 'كودالطلب', 'الكود', 'كود', 'reqcode', 'requestno', 'code', 'id', 'رقم']),
+      name: findCol(hn, ['الاسم', 'اسم', 'اسمالمتقدم', 'المتقدم', 'name', 'candidate', 'applicant']),
+      phone: findCol(hn, ['الهاتف', 'هاتف', 'الموبايل', 'موبايل', 'التليفون', 'تليفون', 'الجوال', 'رقمالهاتف', 'phone', 'mobile', 'tel']),
+      job: findCol(hn, ['الوظيفة', 'وظيفة', 'الوظيفه', 'التخصص', 'المسمى', 'المسمي', 'job', 'position', 'title', 'role']),
+      exp: findCol(hn, ['الخبرة', 'الخبره', 'سنواتالخبره', 'experience', 'exp', 'years']),
+      status: findCol(hn, ['الحالة', 'الحاله', 'الوضع', 'status', 'state'])
+    };
+    if (cols.name < 0 && cols.phone < 0) return { error: 'مش لاقي عمود الاسم ولا الهاتف في الشيت (الدور ' + (hi + 1) + ').' };
+
+    var existing = (state.waitlist || []);
+    var seenPhone = {}, seenName = {};
+    existing.forEach(function (w) {
+      var p = norm(w.phone).replace(/\D/g, ''), n = norm(w.name);
+      if (p) seenPhone[p] = 1;
+      if (n) seenName[n] = 1;
+    });
+    var maxReq = 0;
+    existing.forEach(function (w) {
+      var m = String(w.reqCode || '').match(/(\d+)/);
+      if (m) maxReq = Math.max(maxReq, Number(m[1]));
+    });
+
+    var rowsOut = [], dup = 0, empty = 0, noName = 0;
+    for (var r = hi + 1; r < rows.length; r++) {
+      var row = rows[r] || [];
+      var name = cols.name >= 0 ? String(row[cols.name] || '').trim() : '';
+      var phoneRaw = cols.phone >= 0 ? String(row[cols.phone] || '').trim() : '';
+      var phone = phoneRaw.replace(/[\s\-()]/g, '').replace(/^\+?20/, '0').replace(/^00/, '');
+      var job = cols.job >= 0 ? String(row[cols.job] || '').trim() : '';
+      var expV = cols.exp >= 0 ? numOf(row[cols.exp]) : null;
+      var status = cols.status >= 0 ? String(row[cols.status] || '').trim() : '';
+      var req = cols.code >= 0 ? String(row[cols.code] || '').trim() : '';
+      if (!name && !phone) { empty++; continue; }
+      if (!name) { noName++; continue; }
+      var pn = phone.replace(/\D/g, ''), nn = norm(name);
+      if ((pn && seenPhone[pn]) || (!pn && nn && seenName[nn])) { dup++; continue; }
+      if (pn) seenPhone[pn] = 1;
+      if (nn) seenName[nn] = 1;
+      if (!/^REQ-/i.test(req)) { maxReq++; req = 'REQ-' + String(maxReq).padStart(2, '0'); }
+      else {
+        var mm = req.match(/(\d+)/);
+        if (mm) maxReq = Math.max(maxReq, Number(mm[1]));
+      }
+      rowsOut.push({
+        id: Date.now() + Math.floor(Math.random() * 100000),
+        reqCode: req, name: name, phone: phone || '',
+        job: job || '', exp: expV === null ? 0 : expV,
+        status: status || 'قائمة انتظار'
+      });
+    }
+    return { sheet: sh.name, headerRow: hi + 1, rows: rowsOut, dup: dup, empty: empty, noName: noName, totalRows: Math.max(0, rows.length - hi - 1) };
+  }
+
+  function renderWaitPreview(plan) {
+    var box = $('wait-import-preview');
+    if (!box) return;
+    if (plan.error) { box.innerHTML = '<div class="feedback-banner" style="display:block;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c">' + plan.error + '</div>'; return; }
+    var body = plan.rows.slice(0, 8).map(function (w) {
+      return '<tr><td>' + w.reqCode + '</td><td>' + w.name + '</td><td>' + (w.phone || '-') + '</td><td>' + (w.job || '-') + '</td><td>' + w.exp + '</td><td>' + w.status + '</td></tr>';
+    }).join('');
+    var warn = [];
+    if (plan.dup) warn.push(plan.dup + ' مكرر (اتخطى)');
+    if (plan.noName) warn.push(plan.noName + ' صف بدون اسم (اتخطى)');
+    if (plan.empty) warn.push(plan.empty + ' صف فاضي');
+    box.innerHTML =
+      '<div class="feedback-banner" style="display:block;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a">' +
+        'الشيت: <strong>' + plan.sheet + '</strong> • صف العناوين: ' + plan.headerRow +
+        ' • صفوف: ' + plan.totalRows +
+        ' • متقدمين جداد: <strong>' + plan.rows.length + '</strong>' +
+        (warn.length ? ' • ' + warn.join(' • ') : '') +
+      '</div>' +
+      (body ? '<div class="table-wrap"><table><thead><tr><th>رقم الطلب</th><th>الاسم</th><th>الهاتف</th><th>الوظيفة</th><th>الخبرة</th><th>الحالة</th></tr></thead><tbody>' + body + '</tbody></table></div>' : '') +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
+        '<button type="button" class="btn btn-outline" id="wait-import-cancel">إلغاء</button>' +
+        '<button type="button" class="btn btn-teal" id="wait-import-apply">تنفيذ الاستيراد (' + plan.rows.length + ' متقدم)</button>' +
+      '</div>';
+    var c = $('wait-import-cancel'), a = $('wait-import-apply');
+    if (c) c.addEventListener('click', function () { waitPlan = null; box.innerHTML = ''; });
+    if (a) a.addEventListener('click', function () { applyWaitlist(); });
+  }
+
+  function applyWaitlist(planArg) {
+    var plan = planArg || waitPlan;
+    if (!plan || plan.error || !plan.rows.length) return;
+    if (!Array.isArray(state.waitlist)) state.waitlist = [];
+    plan.rows.forEach(function (w) { state.waitlist.push(w); });
+    saveState();
+    renderAll();
+    showFeedback('wait-feedback', 'تم استيراد شيت الويت ليست: ' + plan.rows.length + ' متقدم اتضافوا' +
+      (plan.dup ? ' • ' + plan.dup + ' مكرر اتخطى' : '') + '.', false);
+    var box = $('wait-import-preview');
+    if (box) box.innerHTML = '';
+    waitPlan = null;
+  }
+
+  function readWaitFile(file) {
+    if (!file) return;
+    var box = $('wait-import-preview');
+    if (box) box.innerHTML = '<div class="feedback-banner" style="display:block;background:#f8fafc;border:1px solid #cbd5e1;color:#334155">جاري قراءة الملف...</div>';
+    readAnySheet(file, function (sheets, err) {
+      if (err) { if (box) box.innerHTML = '<div class="feedback-banner" style="display:block;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c">' + err + '</div>'; return; }
+      var plan = planWaitlist(sheets);
+      waitPlan = plan;
+      renderWaitPreview(plan);
+    });
+  }
+
+  /* ---------- ربط الأزرار ---------- */
+  function downloadCsv(name, rows) {
+    var csv = '\ufeff' + rows.map(function (r) {
+      return r.map(function (c) { return /[",\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : String(c); }).join(',');
+    }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
+  function bind() {
+    var a = $('att-sheet-file');
+    if (a) a.addEventListener('change', function (e) { readAttFile(e.target.files && e.target.files[0]); });
+    var w = $('wait-sheet-file');
+    if (w) w.addEventListener('change', function (e) { readWaitFile(e.target.files && e.target.files[0]); });
+    var pa = $('btn-pick-att-sheet');
+    if (pa && a) pa.addEventListener('click', function () { a.click(); });
+    var pw = $('btn-pick-wait-sheet');
+    if (pw && w) pw.addEventListener('click', function () { w.click(); });
+    var wt = $('btn-wait-template');
+    if (wt) wt.addEventListener('click', function () {
+      downloadCsv('نموذج-شيت-الويت-ليست.csv', [
+        ['رقم الطلب', 'الاسم', 'الهاتف', 'الوظيفة', 'الخبرة', 'الحالة'],
+        ['REQ-01', 'مثال اسم المتقدم', '01000000000', 'محاسب', '3', 'قائمة انتظار']
+      ]);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+
+  window.__attImport = {
+    plan: planAttendance, apply: applyAttendance,
+    preview: function (sheets, mode) { var p = planAttendance(sheets, mode || 'code_or_name'); attPlan = p; renderAttPreview(p); return p; }
+  };
+  window.__waitImport = {
+    plan: planWaitlist, apply: applyWaitlist,
+    preview: function (sheets) { var p = planWaitlist(sheets); waitPlan = p; renderWaitPreview(p); return p; }
+  };
 })();
 
 </script>
