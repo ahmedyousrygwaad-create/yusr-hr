@@ -376,7 +376,7 @@
     <button type="button" class="nav-btn active" data-tab="dashboard">لوحة المتابعة ونسب الحضور</button>
     <button type="button" class="nav-btn" data-tab="employees">إضافة الأعضاء والتعديل اليدوي</button>
     <button type="button" class="nav-btn" data-tab="departments">الإدارات والأقسام</button>
-    <button type="button" class="nav-btn" data-tab="attendance">الحضور والانصراف بالبصمة واللوكيشن</button>
+    <button type="button" class="nav-btn" data-tab="attendance">الحضور والانصراف بالبصمة</button>
     <button type="button" class="nav-btn" data-tab="leave">الإجازات والأرصدة والعطلات</button>
     <button type="button" class="nav-btn" data-tab="payroll">الرواتب وتحليل المرتبات</button>
     <button type="button" class="nav-btn" data-tab="loans">نظام السلف والخصومات</button>
@@ -508,6 +508,7 @@
             </div>
             <div class="form-group"><label>الراتب الأساسي (ج.م)</label><input type="number" id="emp-basic" min="0" value="0" /></div>
             <div class="form-group"><label>البدلات الثابتة (ج.م)</label><input type="number" id="emp-allow" min="0" value="0" /></div>
+            <div class="form-group"><label>الحوافز (ج.م)</label><input type="number" id="emp-bonus" min="0" step="10" value="0" /></div>
             <div class="form-group"><label>أيام الجزاء (تُخصم بأجر يوم)</label><input type="number" id="emp-penalty-days" min="0" step="0.5" value="0" /></div>
             <div class="form-group"><label>خصومات إدارية أخرى (ج.م)</label><input type="number" id="emp-penalty" min="0" step="10" value="0" /></div>
             <div class="form-group"><label>تاريخ التعيين</label><input type="date" id="emp-hire-date" /></div>
@@ -2766,6 +2767,7 @@
       populateJobTitleSelects(e.role || '');
       document.getElementById('emp-basic').value = e.basic;
       document.getElementById('emp-allow').value = e.allow;
+      if (document.getElementById('emp-bonus')) document.getElementById('emp-bonus').value = e.bonus || 0;
       if (document.getElementById('emp-penalty')) document.getElementById('emp-penalty').value = e.penalty || 0;
       if (document.getElementById('emp-penalty-days')) document.getElementById('emp-penalty-days').value = e.penaltyDays || 0;
       if (document.getElementById('emp-hire-date')) document.getElementById('emp-hire-date').value = e.hireDate || '';
@@ -2835,6 +2837,7 @@
         const role = (document.getElementById('emp-role').value || '').trim();
         const basic = Number(document.getElementById('emp-basic').value || 0);
         const allow = Number(document.getElementById('emp-allow').value || 0);
+        const bonus = Math.max(0, Number(document.getElementById('emp-bonus')?.value || 0));
         const penalty = Number(document.getElementById('emp-penalty')?.value || 0);
         const penaltyDays = Math.max(0, Number(document.getElementById('emp-penalty-days')?.value || 0));
         const hireDate = document.getElementById('emp-hire-date')?.value || '';
@@ -2870,6 +2873,7 @@
           role: role || 'عضو',
           basic: isNaN(basic) ? 0 : basic,
           allow: isNaN(allow) ? 0 : allow,
+          bonus: isNaN(bonus) ? 0 : bonus,
           penalty: isNaN(penalty) ? 0 : penalty,
           penaltyDays: isNaN(penaltyDays) ? 0 : penaltyDays,
           hireDate: hireDate,
@@ -2886,7 +2890,7 @@
           if (idx > -1) { state.employees[idx] = { ...state.employees[idx], ...obj }; saved = true; }
         }
         if (!saved) {
-          state.employees.push({ id: Date.now() + Math.floor(Math.random() * 1000), ...obj, absent: 0, overtime: 0, late: 0, bonus: 0, penalty: obj.penalty, penaltyDays: obj.penaltyDays });
+          state.employees.push({ id: Date.now() + Math.floor(Math.random() * 1000), ...obj, absent: 0, overtime: 0, late: 0, bonus: obj.bonus || 0, penalty: obj.penalty, penaltyDays: obj.penaltyDays });
         }
 
         saveState();
@@ -4806,28 +4810,11 @@
     employees: [
       { key: 'code', label: 'الكود', al: CODE_AL },
       { key: 'name', label: 'الاسم', al: NAME_AL },
-      { key: 'nid', label: 'الرقم القومي', al: ['الرقمالقومي', 'الرقمالقومى', 'القومي', 'القومى', 'nationalid', 'nationalnumber', 'idnumber', 'nationalno', 'الرقمالتاميني', 'رقمالتاميني', 'ssn'] },
-      { key: 'phone', label: 'الهاتف', al: ['رقمالهاتف', 'الموبايل', 'الهاتف', 'التليفون', 'الجوال', 'phone', 'mobile', 'tel'] },
-      { key: 'dept', label: 'الإدارة', al: ['الادارهالقسم', 'الاداره', 'القسم', 'الاقسام', 'department', 'dept', 'section'] },
-      { key: 'role', label: 'المسمى', al: ['المسميوظيفي', 'المسمي', 'الوظيفه', 'الوظيفة', 'الوظيفي', 'وظيفي', 'job', 'title', 'position'] },
       { key: 'basic', label: 'الراتب الأساسي', al: ['الراتبالاساسي', 'الاساسي', 'الراتب', 'basic', 'basicsalary', 'salary'] },
-      { key: 'meal', label: 'بدل وجبة', al: ['بدلوجبه', 'بدلوجبة', 'وجبه', 'meal'] },
-      { key: 'transport', label: 'بدل انتقال', al: ['بدلانتقال', 'انتقال', 'مواصلات', 'transport', 'transfer'] },
-      { key: 'loads', label: 'تحميلات', al: ['تحميلات', 'تحميل', 'loads'] },
-      { key: 'loans2', label: 'أقساط قروض', al: ['اقساطقروض', 'اقساط', 'قروض', 'loans'] },
-      { key: 'fund', label: 'صندوق زمالة', al: ['صندوقزماله', 'زماله', 'fund'] },
-      { key: 'allow', label: 'البدلات', al: ['البدلاتالثابته', 'البدلات', 'بدلات', 'allowance', 'allowances'] },
-      { key: 'absent', label: 'أيام الغياب', al: ['ايامالغياب', 'الغياب', 'غياب', 'absent', 'absences', 'absentdays'] },
-      { key: 'late', label: 'ساعات التأخير', al: ['ساعاتالتاخير', 'التاخير', 'تاخير', 'late', 'latehours'] },
-      { key: 'overtime', label: 'ساعات الإضافي', al: ['ساعاتالاضافي', 'الاضافي', 'اضافي', 'overtime', 'ot', 'othours'] },
-      { key: 'bonus', label: 'الحوافز', al: ['الحوافز', 'حوافز', 'المكافاه', 'مكافاه', 'bonus', 'incentive'] },
-      { key: 'penaltyDays', label: 'أيام الجزاء', al: ['ايامالجزاء', 'ايامجزاء', 'الجزاء', 'جزاءات', 'جزاء', 'penaltydays', 'penalty'] },
-      { key: 'penalty', label: 'خصومات إدارية', al: ['خصوماتاداريه', 'خصوماتاخري', 'خصماداري', 'خصومات', 'otherdeduction'] },
-      { key: 'tax', label: 'الضريبة', al: ['ضريبهكسبالعمل', 'الضريبه', 'ضريبه', 'tax'] },
-      { key: 'leaveOpening', label: 'رصيد مُرحّل', al: ['رصيدالاجازه', 'رصيداجازه', 'رصيدمرحل', 'openingleave'] },
-      { key: 'hireDate', label: 'تاريخ التعيين', al: ['تاريخالتعيين', 'تاريخالتوظيف', 'تاريخالبدء', 'hiredate', 'startdate'] },
-      { key: 'status', label: 'الحالة', al: ['الحاله', 'حالهالعضو', 'status'] }
+      { key: 'allow', label: 'البدلات', al: ['البدلاتالثابته', 'البدلات', 'بدلات', 'allowance', 'allowances', 'allow'] },
+      { key: 'bonus', label: 'الحوافز', al: ['الحوافز', 'حوافز', 'المكافاه', 'مكافاه', 'bonus', 'incentive'] }
     ],
+
     attendance: [
       { key: 'code', label: 'الكود', al: CODE_AL },
       { key: 'name', label: 'الاسم', al: NAME_AL },
@@ -5009,7 +4996,8 @@
           if (nn.length && Math.min.apply(null, nn) >= 500 && Math.max.apply(null, nn) <= 1000000) { guess = 'basic'; conf = 0.4; }
         }
       }
-      if (kind === 'attendance' && guess && ['code', 'name'].indexOf(guess) === -1) { guess = null; conf = 0; }
+      var allowed = kind === 'attendance' ? ['code', 'name'] : ['code', 'name', 'basic', 'allow'];
+      if (guess && allowed.indexOf(guess) === -1) { guess = null; conf = 0; }
       var money = allDigits && !seq && vals.every(function (v) { return v.length < 14; }) &&
         vals.map(Number).every(function (n) { return n >= 500 && n <= 1000000; });
       samples.push({ ix: ix, sample: vals.slice(0, 2).join(' / '), guess: guess, conf: conf, money: money });
@@ -5019,6 +5007,8 @@
     var map = {};
     cand.forEach(function (c) {
       if (!c.guess) return;
+      var ok = kind === 'attendance' ? ['code', 'name'] : ['code', 'name', 'basic', 'allow'];
+      if (ok.indexOf(c.guess) === -1) return;
       if (map[c.guess] === undefined) { map[c.guess] = c.ix; return; }
       if (c.money && map.basic === undefined) map.basic = c.ix;
     });
@@ -5164,7 +5154,9 @@
     if (p.headerless) {
       h += '<div class="imp-cols" style="color:#b45309;font-weight:600">الورقة دي مفيهاش صف عناوين، فخمّنت الأعمدة من شكل البيانات. راجع كل عمود وعدّله من القايمة لو مش صح، وبعدها نفّذ.</div>';
       h += '<div class="table-wrap"><table class="table-compact"><thead><tr><th>العمود</th><th>أمثلة من البيانات</th><th>يتعامل كإيه؟</th></tr></thead><tbody>';
-      var opts = [['', 'تجاهل'], ['code', 'الكود'], ['name', 'الاسم'], ['nid', 'الرقم القومي'], ['dept', 'الإدارة'], ['role', 'الوظيفة'], ['basic', 'الراتب الأساسي'], ['allow', 'البدلات'], ['phone', 'الهاتف']];
+      var opts = p.kind === 'attendance'
+        ? [['', 'تجاهل'], ['code', 'الكود'], ['name', 'الاسم']]
+        : [['', 'تجاهل'], ['code', 'الكود'], ['name', 'الاسم'], ['basic', 'الراتب الأساسي'], ['allow', 'البدلات'], ['bonus', 'الحوافز']];
       (p.samples || []).forEach(function (s) {
         var cur = '';
         Object.keys(p.map || {}).forEach(function (k) { if (p.map[k] === s.ix) cur = k; });
@@ -5193,13 +5185,13 @@
 
     h += '<div class="table-wrap"><table class="table-compact"><thead><tr>';
     if (p.kind === 'attendance') h += '<th>الكود</th><th>الاسم</th><th>التاريخ</th><th>الوقت</th><th>النوع</th>';
-    else h += '<th>الكود</th><th>الاسم</th><th>الإدارة</th><th>الأساسي</th><th>البدلات</th><th>غياب</th><th>إضافي</th><th>جزاء (أيام)</th><th>الوضع</th>';
+    else h += '<th>الكود</th><th>الاسم</th><th>الراتب الأساسي</th><th>البدلات</th><th>الحوافز</th><th>الوضع</th>';
     h += '</tr></thead><tbody>';
     p.rows.slice(0, 10).forEach(function (r) {
       if (p.kind === 'attendance') {
         h += '<tr><td>' + r.emp.code + '</td><td>' + r.emp.name + '</td><td>' + (r.date || '-') + '</td><td>' + (r.time || '-') + '</td><td>' + r.type + '</td></tr>';
       } else {
-        h += '<tr><td>' + (r.code || '') + '</td><td>' + (r.name || (r._emp ? r._emp.name : '')) + '</td><td>' + (r.dept || (r._emp ? r._emp.dept : '-')) + '</td><td>' + (r.basic || '-') + '</td><td>' + (r.allow || '-') + '</td><td>' + (r.absent || '-') + '</td><td>' + (r.overtime || '-') + '</td><td>' + (r.penaltyDays || '-') + '</td><td>' + (r._emp ? 'تحديث' : 'إضافة') + '</td></tr>';
+        h += '<tr><td>' + (r.code || '') + '</td><td>' + (r.name || (r._emp ? r._emp.name : '')) + '</td><td>' + (r.basic || '-') + '</td><td>' + (r.allow || '-') + '</td><td>' + (r.bonus || '-') + '</td><td>' + (r._emp ? 'تحديث' : 'إضافة') + '</td></tr>';
       }
     });
     h += '</tbody></table></div>';
@@ -7334,12 +7326,39 @@
     if (!b) return;
     b.addEventListener('click', function () {
       dl('نموذج_شيت_الأعضاء_يسر_HR.csv', [
-        ['الكود', 'الاسم', 'الرقم القومي', 'الإدارة', 'الوظيفة', 'الراتب الأساسي', 'بدل وجبة', 'بدل انتقال', 'البدلات', 'أيام الغياب', 'ساعات الإضافي', 'الحوافز', 'أيام الجزاء'],
-        ['EMP-01', 'مثال موظف', '29001011234567', 'الإدارة العليا', 'محاسب', '6000', '300', '200', '500', '0', '0', '0', '0']
+        ['الكود', 'الاسم', 'الراتب الأساسي', 'البدلات', 'الحوافز'],
+        ['EMP-01', 'مثال موظف', '6000', '500', '300']
       ]);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+})();
+
+</script>
+<script>
+
+/* ---------- نموذج العضو: خمس خانات بس ---------- */
+(function () {
+  var HIDE = ['emp-phone', 'emp-dept', 'emp-role', 'emp-penalty-days', 'emp-penalty', 'emp-hire-date',
+    'emp-leave-opening', 'emp-tax', 'emp-loads', 'emp-loans2', 'emp-fund', 'emp-status'];
+  function tidy() {
+    HIDE.forEach(function (id) {
+      var elx = document.getElementById(id);
+      if (elx && elx.closest) { var fg = elx.closest('.form-group'); if (fg) fg.style.display = 'none'; }
+    });
+    var box = document.querySelector('.scan-box');
+    if (box) box.style.display = 'none';
+    var card = document.getElementById('emp-form');
+    if (card) {
+      Array.prototype.forEach.call(card.querySelectorAll('.form-group'), function (g) {
+        var inp = g.querySelector('input,select');
+        if (!inp) return;
+        if (['emp-code', 'emp-name', 'emp-basic', 'emp-allow', 'emp-bonus'].indexOf(inp.id) === -1) g.style.display = 'none';
+      });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tidy); else tidy();
+  setTimeout(tidy, 400);
 })();
 
 </script>
