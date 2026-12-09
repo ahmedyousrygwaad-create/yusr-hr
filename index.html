@@ -675,8 +675,7 @@
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-          <button type="button" class="btn btn-outline" id="btn-get-gps">مشاركة اللوكيشن الآن (GPS)</button>
-          <button type="button" class="btn btn-teal" id="btn-punch-bio">تأكيد البصمة واللوكيشن</button>
+          <button type="button" class="btn btn-teal" id="btn-punch-bio">تأكيد البصمة</button>
         </div>
       </div>
 
@@ -2222,7 +2221,7 @@
         dashboard: 'لوحة المتابعة ونسب الحضور',
         employees: 'إضافة الأعضاء والتعديل اليدوي',
         departments: 'الإدارات والأقسام',
-        attendance: 'الحضور والانصراف بالبصمة واللوكيشن',
+        attendance: 'الحضور والانصراف بالبصمة',
         leave: 'الإجازات والأرصدة والعطلات الرسمية',
         payroll: 'الرواتب وتحليل المرتبات',
         loans: 'نظام السلف والخصومات',
@@ -2440,7 +2439,7 @@
           <td><span class="badge ${a.type.includes('حضور') ? 'badge-green' : 'badge-warn'}">${a.type}</span></td>
           <td>${a.method}</td>
           <td>${a.location || 'غير محدد'}</td>
-          <td>${a.mapUrl ? `<a class="btn btn-outline" href="${a.mapUrl}" target="_blank">فتح الموقع</a>` : '-'}</td>
+          <td>-</td>
         </tr>
       `).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد بصمات مسجلة بعد.</td></tr>';
 
@@ -2966,23 +2965,7 @@
     }
 
     function shareLocationNow() {
-      const locInput = document.getElementById('att-location');
-      if (!navigator.geolocation) {
-        locInput.value = 'الموقع اليدوي (المتصفح لا يدعم GPS تلقائي)';
-        showFeedback('att-feedback', 'المتصفح لا يدعم تحديد الموقع تلقائيًا، يمكنك كتابة الموقع يدويًا.', true);
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          const lat = pos.coords.latitude.toFixed(5);
-          const lng = pos.coords.longitude.toFixed(5);
-          locInput.value = `${lat}, ${lng}`;
-          showFeedback('att-feedback', 'تم التقاط اللوكيشن بنجاح: ' + locInput.value, false);
-        },
-        () => {
-          showFeedback('att-feedback', 'تعذر الوصول للـ GPS تلقائيًا، يمكنك كتابة اسم الموقع أو الإحداثيات يدويًا.', true);
-        }
-      );
+      showFeedback('att-feedback', 'اللوكيشن اتشال من البرنامج.', false);
     }
 
     function punchBiometricAttendance() {
@@ -2991,7 +2974,7 @@
       const [empCode, empName] = selVal.split('|');
       const type = document.getElementById('att-type').value;
       const method = document.getElementById('att-method').value;
-      const location = (document.getElementById('att-location').value || '').trim() || 'المقر الرئيسي';
+      const location = ((document.getElementById('att-location') || { value: '' }).value || '').trim();
       const coordsMatch = location.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
       const mapUrl = coordsMatch ? `https://maps.google.com/?q=${coordsMatch[1]},${coordsMatch[2]}` : `https://maps.google.com/?q=${encodeURIComponent(location)}`;
 
@@ -4276,7 +4259,7 @@
     function bulkPullAttendance() {
       const scope = document.getElementById('bulk-att-scope')?.value || 'all';
       const status = document.getElementById('bulk-att-status')?.value || 'حضور بالبصمة';
-      const loc = (document.getElementById('att-location')?.value || '').trim() || 'سحب جماعي — المقر الرئيسي';
+      const loc = ((document.getElementById('att-location') || { value: '' })?.value || '').trim();
       const coordsMatch = loc.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
       const mapUrl = coordsMatch ? `https://maps.google.com/?q=${coordsMatch[1]},${coordsMatch[2]}` : `https://maps.google.com/?q=${encodeURIComponent(loc)}`;
 
@@ -4512,7 +4495,6 @@
       document.getElementById('emp-dept')?.addEventListener('change', () => populateJobTitleSelects());
       document.getElementById('job-dept-select')?.addEventListener('change', renderAll);
 
-      document.getElementById('btn-get-gps')?.addEventListener('click', shareLocationNow);
       document.getElementById('btn-punch-bio')?.addEventListener('click', punchBiometricAttendance);
       document.getElementById('btn-bulk-pull-att')?.addEventListener('click', bulkPullAttendance);
       document.getElementById('btn-apply-6day-cycle')?.addEventListener('click', applySixDayWorkCycle);
@@ -5041,7 +5023,7 @@
     if (unmapped.length) h += '<div class="imp-cols muted">أعمدة مش مفهومة (اتجاهلت): ' + unmapped.slice(0, 12).join(' ، ') + '</div>';
 
     h += '<div class="table-wrap"><table class="table-compact"><thead><tr>';
-    if (p.kind === 'attendance') h += '<th>الكود</th><th>الاسم</th><th>التاريخ</th><th>الوقت</th><th>النوع</th><th>الموقع</th>';
+    if (p.kind === 'attendance') h += '<th>الكود</th><th>الاسم</th><th>التاريخ</th><th>الوقت</th><th>النوع</th>';
     else h += '<th>الكود</th><th>الاسم</th><th>الإدارة</th><th>الأساسي</th><th>البدلات</th><th>غياب</th><th>إضافي</th><th>جزاء (أيام)</th><th>الوضع</th>';
     h += '</tr></thead><tbody>';
     p.rows.slice(0, 10).forEach(function (r) {
@@ -6305,7 +6287,7 @@
   }
 
   function colNames(cols) {
-    var map = { code: 'الكود', name: 'الاسم', dept: 'الإدارة/القسم', date: 'التاريخ', time: 'الوقت', datetime: 'التاريخ والوقت', type: 'الحالة/الحركة', inT: 'وقت الحضور', outT: 'وقت الانصراف', loc: 'الموقع/الجهاز', present: 'أيام الحضور', absent: 'أيام الغياب', ot: 'ساعات الإضافي', bonus: 'الحوافز', pen: 'أيام الجزاء', note: 'ملاحظات' };
+    var map = { code: 'الكود', name: 'الاسم', dept: 'الإدارة/القسم', date: 'التاريخ', time: 'الوقت', datetime: 'التاريخ والوقت', type: 'الحالة/الحركة', inT: 'وقت الحضور', outT: 'وقت الانصراف', present: 'أيام الحضور', absent: 'أيام الغياب', ot: 'ساعات الإضافي', bonus: 'الحوافز', pen: 'أيام الجزاء', note: 'ملاحظات' };
     var out = [];
     Object.keys(cols).forEach(function (k) { if (cols[k] >= 0 && map[k]) out.push(map[k]); });
     return out;
@@ -6382,8 +6364,8 @@
         empName: l.emp.name,
         type: l.type,
         method: 'شيت بصمة خارجي',
-        location: l.loc,
-        mapUrl: 'https://maps.google.com/?q=' + encodeURIComponent(l.loc)
+        location: '',
+        mapUrl: ''
       });
     });
     plan.days.forEach(function (d) {
@@ -7103,6 +7085,37 @@
       return r;
     };
   }
+})();
+
+</script>
+<script>
+
+/* ---------- خانة حفظ ظاهرة في كل تبويب (الحفظ التلقائي شغال زي ما هو) ---------- */
+(function () {
+  function wireSave() {
+    var secs = document.querySelectorAll('.section');
+    Array.prototype.forEach.call(secs, function (sec) {
+      if (sec.querySelector('.save-bar')) return;
+      var bar = document.createElement('div');
+      bar.className = 'save-bar';
+      bar.style.cssText = 'display:flex;align-items:center;gap:10px;justify-content:flex-end;margin:0 0 10px;flex-wrap:wrap';
+      bar.innerHTML = '<span class="save-note" style="font-size:12px;color:#047857;display:none"></span>' +
+        '<button type="button" class="btn btn-teal save-now">حفظ</button>';
+      sec.insertBefore(bar, sec.firstChild);
+      var locEl = (document.getElementById('att-location') || { value: '' });
+      if (locEl && locEl.closest) { var fg = locEl.closest('.form-group'); if (fg) fg.style.display = 'none'; }
+      bar.querySelector('.save-now').addEventListener('click', function () {
+        var ok = true;
+        try { saveState(); } catch (e) { ok = false; }
+        var n = bar.querySelector('.save-note');
+        n.style.display = 'inline';
+        n.textContent = ok ? 'اتحفظ ✓' : 'مش عارف أحفظ، جرّب تاني';
+        n.style.color = ok ? '#047857' : '#b91c1c';
+        setTimeout(function () { n.style.display = 'none'; }, 3000);
+      });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireSave); else wireSave();
 })();
 
 </script>
