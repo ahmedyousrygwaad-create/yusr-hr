@@ -746,12 +746,29 @@
           unknown: rec.unknown, advance: rec.advance, advanceText: rec.advanceText, notes: rec.notes });
       });
     });
+    // leave accrual for the imported month: worked = p marks (o is absence, x and s carry no effect yet)
+    if (!Array.isArray(state.leaveAccruals)) state.leaveAccruals = [];
+    var accrued = 0;
+    rows.forEach(function (r) {
+      var worked = Math.max(0, Math.min(31, Number(r.p || 0)));
+      var codeKey = txt(r.code).toLowerCase();
+      state.leaveAccruals = state.leaveAccruals.filter(function (a) {
+        return !(txt(a.empCode).toLowerCase() === codeKey && a.month === month);
+      });
+      state.leaveAccruals.push({
+        id: Date.now() + Math.floor(Math.random() * 100000),
+        empCode: r.code, empName: r.name, month: month, workedDays: worked,
+        source: 'branch-sheet', createdAt: new Date().toLocaleString('ar-EG')
+      });
+      accrued++;
+    });
     state.attSheet[month] = { importedAt: new Date().toISOString(), source: p.fileName, month: month, totals: p.totals, rows: rows };
     saveState();
     renderAll();
     fb('تم استيراد شيت ' + month + ': ' + added + ' موظف جديد، ' + updated + ' اتحدّث، ' + same + ' زي ما هو. ' +
       'p=' + p.totals.p + ' • o=' + p.totals.o + ' • x=' + p.totals.x + ' • s=' + p.totals.s +
-      (p.totals.advance ? ' • السلف ' + money(p.totals.advance) : '') + '.', false);
+      (p.totals.advance ? ' • السلف ' + money(p.totals.advance) : '') +
+      ' • اتسجل استحقاق إجازة ' + accrued + ' موظف لشهر ' + month + '.', false);
   }
 
   function showMonth() {
@@ -927,6 +944,7 @@
                 <div class="form-group"><label>تحميلات (ج.م)</label><input type="number" id="emp-loads" min="0" step="10" value="0" /></div>
                 <div class="form-group"><label>أقساط قروض (ج.م)</label><input type="number" id="emp-loans2" min="0" step="10" value="0" /></div>
                 <div class="form-group"><label>رصيد إجازة مُرحّل (أيام)</label><input type="number" id="emp-leave-opening" min="0" step="0.5" value="0" /></div>
+                <div class="form-group" style="grid-column:1/-1"><label>الرصيد السنوي (محسوب)</label><div id="emp-leave-box" class="bs-note">—</div></div>
                 <div class="form-group"><label>ضريبة كسب العمل (ج.م) — تُدخل يدويًا</label><input type="number" id="emp-tax" min="0" step="10" value="0" /></div>
                 <div class="form-group"><label>الحالة الوظيفية</label><select id="emp-status"><option value="نشط">نشط</option><option value="غير نشط">غير نشط</option></select></div>
               </div>
@@ -2551,10 +2569,63 @@
     // === LEAVE ENGINE ===
     // Rule 1 (weekly cycle): every (cycleWork) working days earns (cycleRest) paid rest day.
     // Rule 2 (annual balance): (annualDays) leave days accrue after (annualPerWorked) actually worked days.
+    // Automatic accrual: keep a row per month for every month we actually hold attendance for
+    // (imported branch sheets) plus the current pay month, so a balance appears on its own.
+    function syncLeaveAccruals() {
+      if (!Array.isArray(state.leaveAccruals)) state.leaveAccruals = [];
+      const months = {};
+      Object.keys(state.attSheet || {}).forEach(k => { if (k) months[k] = true; });
+      const cur = (typeof payrollMonthKey === 'function') ? payrollMonthKey() : '';
+      if (cur) months[cur] = true;
+      state.leaveAccruals.forEach(a => { if (a && a.month) months[a.month] = true; });
+      const list = Object.keys(months).sort();
+      if (!list.length || !state.employees.length) return 0;
+      let changed = 0;
+      state.employees.forEach(e => {
+        const key = String(e.code || '').trim().toLowerCase();
+        if (!key) return;
+        list.forEach(month => {
+          const fromSheet = attSheetWorkedDays(e.code, month);
+          let worked = null;
+          if (fromSheet !== null) worked = fromSheet;
+          else if (month === cur && e.status === 'نشط') worked = leaveWorkedDaysForMonth(e.code, month);
+          if (worked === null) return;
+          const rows = state.leaveAccruals.filter(a => String(a.empCode || '').trim().toLowerCase() === key && a.month === month);
+          if (rows.length === 1 && Number(rows[0].workedDays) === Number(worked)) return;
+          state.leaveAccruals = state.leaveAccruals.filter(a => !(String(a.empCode || '').trim().toLowerCase() === key && a.month === month));
+          state.leaveAccruals.push({
+            id: Date.now() + Math.floor(Math.random() * 100000),
+            empCode: e.code,
+            empName: e.name,
+            month: month,
+            workedDays: Math.max(0, Math.min(31, Number(worked) || 0)),
+            source: fromSheet !== null ? 'branch-sheet' : 'auto',
+            createdAt: new Date().toLocaleString('ar-EG')
+          });
+          changed++;
+        });
+      });
+      if (changed) saveState();
+      return changed;
+    }
+
+    // Worked days straight from an imported branch sheet for that month: p counts, o is absence,
+    // x and s are stored but carry no effect on leave until their meaning is settled.
+    function attSheetWorkedDays(empCode, monthKey) {
+      const bucket = state.attSheet && state.attSheet[monthKey];
+      if (!bucket || !Array.isArray(bucket.rows)) return null;
+      const key = String(empCode || '').trim().toLowerCase();
+      const row = bucket.rows.find(r => String(r.code || '').trim().toLowerCase() === key);
+      if (!row) return null;
+      return Math.max(0, Math.min(31, Number(row.p || 0)));
+    }
+
     function leaveWorkedDaysForMonth(empCode, monthKey, P) {
       P = P || getPolicy();
       const emp = state.employees.find(x => x.code === empCode);
       if (!emp) return 0;
+      const fromSheet = attSheetWorkedDays(empCode, monthKey);
+      if (fromSheet !== null) return fromSheet;
       const absent = Math.min(P.workDays, Math.max(0, Number(emp.absent || 0)));
       const impact = leaveMonthImpact(emp, P, monthKey);
       const holidays = countWorkdayHolidaysInMonth(monthKey, P);
@@ -2588,6 +2659,38 @@
         rows: rows
       };
     }
+
+    function renderEmpLeaveBox(code) {
+      const box = document.getElementById('emp-leave-box');
+      if (!box) return;
+      const key = String(code || '').trim().toLowerCase();
+      const e = key ? (state.employees || []).find(x => String(x.code || '').trim().toLowerCase() === key) : null;
+      if (!e) {
+        box.innerHTML = '<span style="color:#64748b">الرصيد السنوي بيظهر هنا لما تكتب كود عضو محفوظ، أو بعد استيراد شيت الشهر.</span>';
+        return;
+      }
+      const P = getPolicy();
+      const bal = leaveBalance(e);
+      const months = bal.rows.length;
+      const lastMonth = months ? bal.rows[months - 1].month : '';
+      box.innerHTML = 'المتاح: <b>' + bal.availableDays + ' يوم</b>' +
+        ' — استحقاق محسوب: <b>' + bal.earnedDays + ' يوم</b> من <b>' + bal.workedDays + ' يوم شغل</b> مسجل' +
+        ' (' + months + ' شهر' + (lastMonth ? '، آخرها ' + lastMonth : '') + ')' +
+        ' — رصيد مُرحّل: ' + bal.openingDays + ' — مستخدم: ' + bal.takenDays + '.<br>' +
+        '<span style="color:#64748b">القاعدة: ' + P.annualDays + ' يوم لكل ' + P.annualPerWorked + ' يوم شغل، وبيتحسب أوتوماتيك من شيت الحضور ومن الشهور المسجلة — مفيش خطوة يدوية. ' +
+        'x و s بيتسجلوا في شيت الشهر من غير تأثير على الرصيد لحد ما يتحدد معناها.</span>';
+    }
+
+    function wireEmpLeaveBox() {
+      const codeEl = document.getElementById('emp-code');
+      if (codeEl && !codeEl.__leaveBoxWired) {
+        codeEl.__leaveBoxWired = true;
+        codeEl.addEventListener('input', function () { renderEmpLeaveBox(codeEl.value); });
+      }
+      renderEmpLeaveBox(codeEl ? codeEl.value : '');
+    }
+
+    setTimeout(function () { try { wireEmpLeaveBox(); } catch (err) {} }, 0);
 
     function accrueLeaveForMonth(monthKey, silent) {
       const P = getPolicy();
@@ -2811,6 +2914,8 @@
       populateDeptSelects();
       populateJobTitleSelects(document.getElementById('emp-role')?.value);
       populateEmpSelects();
+      if (typeof syncLeaveAccruals === 'function') { try { syncLeaveAccruals(); } catch (err) {} }
+      if (typeof wireEmpLeaveBox === 'function') wireEmpLeaveBox();
 
       const currUser = state.users.find(u => u.username === state.activeUsername) || state.users[0] || { username: 'admin', role: 'مدير نظام' };
       document.getElementById('active-user-label').textContent = 'المستخدم: ' + currUser.username;
@@ -3310,6 +3415,7 @@
       if (document.getElementById('emp-loans2')) document.getElementById('emp-loans2').value = e.loans2 || 0;
       document.getElementById('emp-status').value = e.status;
       if (typeof empFill === 'function') empFill(e);
+      if (typeof renderEmpLeaveBox === 'function') renderEmpLeaveBox(e.code);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
