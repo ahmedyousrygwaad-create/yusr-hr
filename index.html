@@ -4960,21 +4960,102 @@
     return 'الورقة فاضية تمامًا.';
   }
 
+
+  var JOB_WORDS = ['مهندس', 'محاسب', 'مدير', 'فني', 'عامل', 'سائق', 'اخصائي', 'مندوب', 'سكرتير', 'امن', 'مشرف', 'موظف', 'hr', 'consultant', 'manager', 'engineer', 'accountant', 'technician', 'driver', 'supervisor', 'officer', 'specialist', 'clerk', 'security', 'sales', 'designer', 'developer'];
+  var DEPT_WORDS = ['المواردالبشريه', 'المبيعات', 'الانتاج', 'المخازن', 'الحسابات', 'المشتريات', 'الجوده', 'الصيانه', 'الاداريه', 'التشغيل', 'الماليه', 'التسويق', 'المعامل', 'الامن', 'hr', 'sales', 'production', 'warehouse', 'finance', 'quality', 'maintenance', 'operations', 'marketing', 'administration', 'logistics', 'callcenter', 'الكولسنتر'];
+
+  function colValues(rows, ix, limit) {
+    var out = [];
+    for (var i = 0; i < rows.length && out.length < (limit || 150); i++) {
+      var v = (rows[i] || [])[ix];
+      var s = String(v == null ? '' : v).trim();
+      if (s) out.push(s);
+    }
+    return out;
+  }
+
+  function inferColumns(rows, kind) {
+    var width = 0;
+    rows.slice(0, 80).forEach(function (r) { if (r && r.length > width) width = r.length; });
+    var samples = [], cand = [];
+    for (var ix = 0; ix < width; ix++) {
+      var vals = colValues(rows, ix);
+      if (!vals.length) { samples.push({ ix: ix, sample: '', guess: null }); continue; }
+      var uniq = {};
+      vals.forEach(function (v) { uniq[v] = 1; });
+      var nUniq = Object.keys(uniq).length;
+      var allDigits = vals.every(function (v) { return /^\d+$/.test(v); });
+      var seq = false;
+      if (allDigits) {
+        var nums = vals.map(Number);
+        seq = nums.length > 2 && nums.every(function (n, k) { return k === 0 || n === nums[k - 1] + 1; }) && nums[0] <= 3;
+      }
+      var arabic = vals.filter(function (v) { return /[\u0621-\u064A]/.test(v); }).length;
+      var multiWord = vals.filter(function (v) { return v.split(/\s+/).length >= 2; }).length;
+      var guess = null, conf = 0;
+      if (allDigits && vals.every(function (v) { return v.length === 14; })) { guess = 'nid'; conf = 0.95; }
+      else if (allDigits && !seq && vals.every(function (v) { return v.length >= 4 && v.length <= 10; })) { guess = 'code'; conf = 0.8; }
+      else if (seq) { guess = null; conf = 0; }
+      else if (arabic === vals.length && multiWord >= vals.length * 0.6 && nUniq >= Math.max(2, Math.ceil(vals.length * 0.5))) { guess = 'name'; conf = 0.85; }
+      else {
+        var normedVals = vals.map(norm);
+        var jobHit = normedVals.filter(function (v) { return JOB_WORDS.some(function (w) { return v.indexOf(w) !== -1; }); }).length;
+        var deptHit = normedVals.filter(function (v) { return DEPT_WORDS.some(function (w) { return v.indexOf(w) !== -1; }); }).length;
+        if (jobHit >= vals.length * 0.5) { guess = 'role'; conf = 0.7; }
+        else if (deptHit >= vals.length * 0.5) { guess = 'dept'; conf = 0.65; }
+        else if (nUniq <= 6 && nUniq < vals.length && arabic === vals.length) { guess = 'dept'; conf = 0.45; }
+        else if (allDigits) {
+          var nn = vals.map(Number).filter(function (n) { return !isNaN(n); });
+          if (nn.length && Math.min.apply(null, nn) >= 500 && Math.max.apply(null, nn) <= 1000000) { guess = 'basic'; conf = 0.4; }
+        }
+      }
+      if (kind === 'attendance' && guess && ['code', 'name'].indexOf(guess) === -1) { guess = null; conf = 0; }
+      var money = allDigits && !seq && vals.every(function (v) { return v.length < 14; }) &&
+        vals.map(Number).every(function (n) { return n >= 500 && n <= 1000000; });
+      samples.push({ ix: ix, sample: vals.slice(0, 2).join(' / '), guess: guess, conf: conf, money: money });
+      if (guess || money) cand.push({ ix: ix, guess: guess, conf: conf, money: money });
+    }
+    cand.sort(function (a, b) { return b.conf - a.conf; });
+    var map = {};
+    cand.forEach(function (c) {
+      if (!c.guess) return;
+      if (map[c.guess] === undefined) { map[c.guess] = c.ix; return; }
+      if (c.money && map.basic === undefined) map.basic = c.ix;
+    });
+    return { map: map, samples: samples };
+  }
+
   function buildPreview(rows, kind) {
     if (kind === 'detailed') return buildDetailed(rows);
     var i;
+    IMP.ctx = { rows: rows, kind: kind };
     var headerIdx = findHeaderRow(rows, FIELDS[kind]);
-    if (headerIdx < 0) {
-      return { error: 'مش لاقي صف عناوين في ورقة «' + sheetLabel() + '». ' + sheetPeek(rows) +
-        ' جرّب تختار ورقة تانية من قائمة «الورقة» فوق، أو اتأكد إن العناوين مكتوبة في أول 20 صف.' };
-    }
-    var headers = (rows[headerIdx] || []).map(function (h) { return String(h == null ? '' : h).trim(); });
+    var headerless = headerIdx < 0;
+    var headers, map, samples = null;
     var fields = FIELDS[kind];
-    var map = mapColumns(headers, fields);
+    if (headerless) {
+      var firstData = 0;
+      while (firstData < rows.length && !(rows[firstData] || []).some(function (c) { return String(c == null ? '' : c).trim() !== ''; })) firstData++;
+      var width = 0;
+      rows.slice(firstData, firstData + 80).forEach(function (r) { if (r && r.length > width) width = r.length; });
+      headers = [];
+      for (var hi2 = 0; hi2 < width; hi2++) headers.push('عمود ' + (hi2 + 1));
+      var inf = inferColumns(rows.slice(firstData), kind);
+      samples = inf.samples;
+      map = IMP.override || inf.map;
+      headerIdx = firstData - 1;
+    } else {
+      headers = (rows[headerIdx] || []).map(function (h) { return String(h == null ? '' : h).trim(); });
+      map = mapColumns(headers, fields);
+    }
     var mapped = fields.filter(function (f) { return map[f.key] !== undefined; });
-    if (!mapped.length) {
+    if (!mapped.length && !headerless) {
       return { error: 'مفيش أي عمود مفهوم في ورقة «' + sheetLabel() + '». العناوين اللي لقيتها: ' +
         headers.filter(Boolean).slice(0, 12).join(' ، ') };
+    }
+    if (headerless && map.code === undefined && map.name === undefined) {
+      return { error: 'الورقة مفيهاش صف عناوين، ومقدرتش أخمّن عمود الكود ولا الاسم من البيانات. ' + sheetPeek(rows) +
+        ' اختار ورقة تانية من فوق.' };
     }
     if (map.code === undefined && map.name !== undefined) {
       var numHits = 0, seenCells = 0;
@@ -5069,7 +5150,7 @@
       });
     }
 
-    return { headerIdx: headerIdx, headers: headers, map: map, mapped: mapped, rows: rowsOut, flags: flags, counts: counts, kind: kind, punches: punches.length };
+    return { headerIdx: headerIdx, headers: headers, map: map, mapped: mapped, rows: rowsOut, flags: flags, counts: counts, kind: kind, punches: punches.length, headerless: headerless, samples: samples };
   }
 
   function renderPreview() {
@@ -5079,7 +5160,22 @@
     if (!p) { box.innerHTML = ''; return; }
     if (p.error) { box.innerHTML = '<div class="imp-error">' + p.error + '</div>'; return; }
     if (p.kind === 'detailed') { renderDetailed(p); return; }
-    var h = '<div class="imp-summary">';
+    var h = '';
+    if (p.headerless) {
+      h += '<div class="imp-cols" style="color:#b45309;font-weight:600">الورقة دي مفيهاش صف عناوين، فخمّنت الأعمدة من شكل البيانات. راجع كل عمود وعدّله من القايمة لو مش صح، وبعدها نفّذ.</div>';
+      h += '<div class="table-wrap"><table class="table-compact"><thead><tr><th>العمود</th><th>أمثلة من البيانات</th><th>يتعامل كإيه؟</th></tr></thead><tbody>';
+      var opts = [['', 'تجاهل'], ['code', 'الكود'], ['name', 'الاسم'], ['nid', 'الرقم القومي'], ['dept', 'الإدارة'], ['role', 'الوظيفة'], ['basic', 'الراتب الأساسي'], ['allow', 'البدلات'], ['phone', 'الهاتف']];
+      (p.samples || []).forEach(function (s) {
+        var cur = '';
+        Object.keys(p.map || {}).forEach(function (k) { if (p.map[k] === s.ix) cur = k; });
+        h += '<tr><td>عمود ' + (s.ix + 1) + '</td><td style="font-size:12px;color:var(--muted)">' + (s.sample || '-') + '</td><td>' +
+          '<select class="imp-map-sel" data-ix="' + s.ix + '">' +
+          opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+          '</select></td></tr>';
+      });
+      h += '</tbody></table></div>';
+    }
+    h += '<div class="imp-summary">';
     h += '<span class="imp-chip ok">' + (p.kind === 'attendance' ? 'حركات جاهزة: ' : 'جديد: ') + p.counts.add + '</span>';
     if (p.kind !== 'attendance') h += '<span class="imp-chip warn">تحديث: ' + p.counts.update + '</span>';
     else h += '<span class="imp-chip warn">مكرر: ' + p.counts.dup + '</span>';
@@ -5101,7 +5197,7 @@
     h += '</tr></thead><tbody>';
     p.rows.slice(0, 10).forEach(function (r) {
       if (p.kind === 'attendance') {
-        h += '<tr><td>' + r.emp.code + '</td><td>' + r.emp.name + '</td><td>' + (r.date || '-') + '</td><td>' + (r.time || '-') + '</td><td>' + r.type + '</td><td>' + (r.location || '-') + '</td></tr>';
+        h += '<tr><td>' + r.emp.code + '</td><td>' + r.emp.name + '</td><td>' + (r.date || '-') + '</td><td>' + (r.time || '-') + '</td><td>' + r.type + '</td></tr>';
       } else {
         h += '<tr><td>' + (r.code || '') + '</td><td>' + (r.name || (r._emp ? r._emp.name : '')) + '</td><td>' + (r.dept || (r._emp ? r._emp.dept : '-')) + '</td><td>' + (r.basic || '-') + '</td><td>' + (r.allow || '-') + '</td><td>' + (r.absent || '-') + '</td><td>' + (r.overtime || '-') + '</td><td>' + (r.penaltyDays || '-') + '</td><td>' + (r._emp ? 'تحديث' : 'إضافة') + '</td></tr>';
       }
@@ -5118,9 +5214,24 @@
     box.innerHTML = h;
     var ap = el('imp-apply');
     if (ap) ap.addEventListener('click', applyImport);
+    var mapSels = box.querySelectorAll('.imp-map-sel');
+    Array.prototype.forEach.call(mapSels, function (selEl) {
+      selEl.addEventListener('change', function () {
+        var m = {};
+        Array.prototype.forEach.call(box.querySelectorAll('.imp-map-sel'), function (s2) {
+          var v = s2.value;
+          if (v) m[v] = Number(s2.getAttribute('data-ix'));
+        });
+        IMP.override = m;
+        if (IMP.ctx) IMP.preview = buildPreview(IMP.ctx.rows, IMP.ctx.kind);
+        renderPreview();
+      });
+    });
     var cn = el('imp-cancel');
     if (cn) cn.addEventListener('click', function () { IMP.preview = null; renderPreview(); });
   }
+
+  function resetOverride() { IMP.override = null; IMP.ctx = null; }
 
   function applyImport() {
     var p = IMP.preview;
@@ -5195,6 +5306,7 @@
   }
 
   function readFile(file) {
+    resetOverride();
     var name = (file.name || '').toLowerCase();
     var reader = new FileReader();
     var isOldXls = /\.xls$/.test(name) && !/\.xlsx$/.test(name);
