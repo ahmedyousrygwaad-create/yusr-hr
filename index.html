@@ -329,7 +329,33 @@
     .qr-wrap { display: inline-block; padding: 10px; border: 2px solid var(--blue); border-radius: 12px; background: #fff; }
     .holiday-chip { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 99px; padding: 2px 9px; font-size: 11px; font-weight: 700; margin: 1px; }
 
-  </style>
+<style>
+.emp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-bottom:14px}
+.emp-grid>*{min-width:0}
+.emp-group{border:1px solid #e2e8f0;border-radius:12px;padding:12px;grid-column:1/-1;background:#fbfdfd}
+.emp-group-title{font-weight:700;margin-bottom:10px;color:#0f766e;font-size:14px}
+.emp-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.emp-fields>*{min-width:0}
+.emp-docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.emp-check{display:flex;align-items:center;gap:8px;font-size:14px;padding:6px 0}
+.emp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+@media (max-width:700px){.emp-grid,.emp-fields,.emp-docs{grid-template-columns:1fr}}
+.emp-doc{border:1px dashed #cbd5e1;border-radius:10px;padding:8px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.emp-doc-title{font-size:13px;font-weight:600}
+.emp-doc-input{font-size:12px;width:100%}
+.emp-doc-prev{min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:#64748b;gap:4px}
+.emp-doc-prev img{max-width:100%;max-height:110px;border-radius:6px;border:1px solid #e2e8f0}
+.emp-doc-size{font-size:10px;color:#64748b}
+.emp-pdf{font-weight:700;color:#b91c1c}
+.emp-store{margin-top:10px;font-size:12px;color:#334155}
+.emp-store-bar{display:block;height:6px;background:#e2e8f0;border-radius:99px;margin-top:4px;overflow:hidden}
+.emp-store-bar i{display:block;height:100%;background:#0f766e}
+.emp-money{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px}
+.emp-money label{color:#065f46;font-weight:700}
+.emp-money input{background:#fff;font-weight:700;color:#065f46}
+.emp-group-title{border-right:4px solid #0f766e;padding-right:8px}
+.emp-group-money{background:#f7fefb;border-color:#a7f3d0}
+</style>
 </head>
 <body>
 
@@ -492,35 +518,126 @@
         <div id="emp-feedback" class="feedback-banner"></div>
         <form id="emp-form" novalidate>
           <input type="hidden" id="edit-id" />
-          <div class="form-grid">
-            <div class="form-group"><label>كود العضو *</label><input type="text" id="emp-code" placeholder="مثال: EMP-01" /></div>
-            <div class="form-group"><label>الاسم الكامل *</label><input type="text" id="emp-name" placeholder="الاسم الثلاثي / الكامل" /></div>
-            <div class="form-group"><label>رقم الهاتف</label><input type="text" id="emp-phone" placeholder="01xxxxxxxxx" /></div>
-            <div class="form-group">
-              <label>الإدارة / القسم (كتابة حرة أو اختيار من القائمة)</label>
-              <input type="text" id="emp-dept" list="emp-dept-datalist" placeholder="اكتب اسم الإدارة أو اختر..." autocomplete="off" />
-              <datalist id="emp-dept-datalist"></datalist>
+          <div class="emp-grid">
+
+            <div class="emp-group">
+              <div class="emp-group-title">البيانات الأساسية</div>
+              <div class="emp-fields">
+                <div class="form-group"><label>رقم الموظف *</label><input type="text" id="emp-code" placeholder="مثال: 1002398" /></div>
+                <div class="form-group"><label>الاسم *</label><input type="text" id="emp-name" placeholder="الاسم الكامل" /></div>
+                <div class="form-group">
+                  <label>الادارة - الفرع</label>
+                  <input type="text" id="emp-dept" list="emp-dept-datalist" placeholder="اكتب أو اختار من القائمة" autocomplete="off" />
+                  <datalist id="emp-dept-datalist"></datalist>
+                </div>
+                <div class="form-group">
+                  <label>الوظيفة</label>
+                  <input type="text" id="emp-role" list="emp-role-datalist" placeholder="اكتب أو اختار من القائمة" autocomplete="off" />
+                  <datalist id="emp-role-datalist"></datalist>
+                </div>
+                <div class="form-group"><label>تاريخ التعيين</label><input type="date" id="emp-hire-date" /></div>
+                <div class="form-group"><label>حالة العمل</label><label class="emp-check"><input type="checkbox" id="emp-active" checked /> على رأس العمل</label></div>
+                <div class="form-group"><label>تاريخ ترك العمل</label><input type="date" id="emp-leave-date" /></div>
+                <div class="form-group"><label>سبب ترك العمل</label><input type="text" id="emp-leave-reason" placeholder="استقالة / انهاء تعاقد / ..." /></div>
+              </div>
             </div>
-            <div class="form-group">
-              <label>المسمى الوظيفي (كتابة حرة أو اختيار من القائمة)</label>
-              <input type="text" id="emp-role" list="emp-role-datalist" placeholder="اكتب المسمى الوظيفي أو اختر..." autocomplete="off" />
-              <datalist id="emp-role-datalist"></datalist>
+
+            <div class="emp-group">
+              <div class="emp-group-title">البيانات الشخصية</div>
+              <div class="emp-fields">
+                <div class="form-group"><label>المحافظة</label><select id="emp-gov"><option value="">—</option><option>القاهرة</option><option>الجيزة</option><option>الإسكندرية</option><option>الدقهلية</option><option>الشرقية</option><option>المنوفية</option><option>القليوبية</option><option>البحيرة</option><option>الغربية</option><option>كفر الشيخ</option><option>دمياط</option><option>بورسعيد</option><option>الإسماعيلية</option><option>السويس</option><option>شمال سيناء</option><option>جنوب سيناء</option><option>الفيوم</option><option>بني سويف</option><option>المنيا</option><option>أسيوط</option><option>سوهاج</option><option>قنا</option><option>الأقصر</option><option>أسوان</option><option>البحر الأحمر</option><option>الوادي الجديد</option><option>مطروح</option></select></div>
+                <div class="form-group"><label>الحي السكنى</label><input type="text" id="emp-district" /></div>
+                <div class="form-group"><label>العنوان</label><input type="text" id="emp-address" placeholder="الشارع / رقم العمارة" /></div>
+                <div class="form-group"><label>المؤهل الدراسى</label><select id="emp-qual"><option value="">—</option><option>بدون مؤهل</option><option>محو أمية</option><option>ابتدائية</option><option>إعدادية</option><option>ثانوية عامة</option><option>ثانوية أزهرية</option><option>دبلوم فني</option><option>معهد فوق متوسط</option><option>بكالوريوس / ليسانس</option><option>دراسات عليا</option><option>ماجستير</option><option>دكتوراه</option></select></div>
+                <div class="form-group"><label>النوع</label><select id="emp-gender"><option value="">—</option><option>ذكر</option><option>أنثى</option></select></div>
+                <div class="form-group"><label>الديانة</label><select id="emp-religion"><option value="">—</option><option>مسلم</option><option>مسيحى</option></select></div>
+                <div class="form-group"><label>تاريخ الميلاد</label><input type="date" id="emp-birth" /></div>
+                <div class="form-group"><label>الحالة الاجتماعية</label><select id="emp-marital"><option value="">—</option><option>أعزب</option><option>متزوج</option><option>مطلق</option><option>أرمل</option></select></div>
+                <div class="form-group"><label>الموقف من التجنيد</label><select id="emp-military"><option value="">—</option><option>أدى الخدمة</option><option>معافى</option><option>مؤجل</option><option>لم يستدع</option><option>غير مطلوب</option></select></div>
+                <div class="form-group"><label>رقم المحمول</label><input type="text" id="emp-phone" placeholder="01xxxxxxxxx" /></div>
+                <div class="form-group"><label>رقم البطاقة</label><input type="text" id="emp-nid" inputmode="numeric" placeholder="14 رقم" /></div>
+              </div>
             </div>
-            <div class="form-group"><label>الراتب الأساسي (ج.م)</label><input type="number" id="emp-basic" min="0" value="0" /></div>
-            <div class="form-group"><label>البدلات الثابتة (ج.م)</label><input type="number" id="emp-allow" min="0" value="0" /></div>
-            <div class="form-group"><label>الحوافز (ج.م)</label><input type="number" id="emp-bonus" min="0" step="10" value="0" /></div>
-            <div class="form-group"><label>أيام الجزاء (تُخصم بأجر يوم)</label><input type="number" id="emp-penalty-days" min="0" step="0.5" value="0" /></div>
-            <div class="form-group"><label>خصومات إدارية أخرى (ج.م)</label><input type="number" id="emp-penalty" min="0" step="10" value="0" /></div>
-            <div class="form-group"><label>تاريخ التعيين</label><input type="date" id="emp-hire-date" /></div>
-            <div class="form-group"><label>رصيد إجازة مُرحّل (أيام)</label><input type="number" id="emp-leave-opening" min="0" step="0.5" value="0" /></div>
-            <div class="form-group"><label>ضريبة كسب العمل (ج.م) — تُدخل يدويًا</label><input type="number" id="emp-tax" min="0" step="10" value="0" /></div>
-            <div class="form-group"><label>تحميلات (ج.م)</label><input type="number" id="emp-loads" min="0" step="10" value="0" /></div>
-            <div class="form-group"><label>أقساط قروض (ج.م)</label><input type="number" id="emp-loans2" min="0" step="10" value="0" /></div>
-            <div class="form-group"><label>صندوق زمالة (ج.م)</label><input type="number" id="emp-fund" min="0" step="10" value="0" /></div>
-            <div class="form-group">
-              <label>الحالة الوظيفية</label>
-              <select id="emp-status"><option value="نشط">نشط</option><option value="غير نشط">غير نشط</option></select>
+
+            <div class="emp-group emp-group-money">
+              <div class="emp-group-title">التأمينات والراتب</div>
+              <div class="emp-fields">
+                <div class="form-group"><label>الحالة التأمينية</label><select id="emp-ins-status"><option value="">—</option><option>مؤمن عليه</option><option>غير مؤمن عليه</option><option>مؤمن بأثر رجعي</option><option>موقوف التأمين</option></select></div>
+                <div class="form-group"><label>الرقم التأمينى</label><input type="text" id="emp-ins-no" /></div>
+                <div class="form-group"><label>مكتب التأمينات</label><input type="text" id="emp-ins-office" /></div>
+                <div class="form-group"><label>تاريخ بدء التأمين</label><input type="date" id="emp-ins-start" /></div>
+                <div class="form-group"><label>تاريخ نهاية التأمين</label><input type="date" id="emp-ins-end" /></div>
+                <div class="form-group"><label>اساسي (أجر التأمين) — لو فاضي بياخد الراتب الأساسي</label><input type="number" id="emp-ins-basic" min="0" step="10" value="0" /></div>
+                <div class="form-group"><label>متغير التأمينات</label><input type="number" id="emp-ins-var" min="0" step="10" value="0" /></div>
+                <div class="form-group emp-money"><label>الراتب الأساسي (ج.م)</label><input type="number" id="emp-basic" min="0" value="0" /></div>
+                <div class="form-group emp-money"><label>البدلات الثابتة (ج.م)</label><input type="number" id="emp-allow" min="0" value="0" /></div>
+                <div class="form-group emp-money"><label>الحوافز (ج.م)</label><input type="number" id="emp-bonus" min="0" step="10" value="0" /></div>
+                <div class="form-group"><label>أيام الجزاء (تُخصم بأجر يوم)</label><input type="number" id="emp-penalty-days" min="0" step="0.5" value="0" /></div>
+                <div class="form-group"><label>خصومات إدارية أخرى (ج.م)</label><input type="number" id="emp-penalty" min="0" step="10" value="0" /></div>
+                <div class="form-group"><label>صندوق زمالة (ج.م)</label><input type="number" id="emp-fund" min="0" step="10" value="0" /></div>
+                <div class="form-group"><label>تحميلات (ج.م)</label><input type="number" id="emp-loads" min="0" step="10" value="0" /></div>
+                <div class="form-group"><label>أقساط قروض (ج.م)</label><input type="number" id="emp-loans2" min="0" step="10" value="0" /></div>
+                <div class="form-group"><label>رصيد إجازة مُرحّل (أيام)</label><input type="number" id="emp-leave-opening" min="0" step="0.5" value="0" /></div>
+                <div class="form-group"><label>ضريبة كسب العمل (ج.م) — تُدخل يدويًا</label><input type="number" id="emp-tax" min="0" step="10" value="0" /></div>
+                <div class="form-group"><label>الحالة الوظيفية</label><select id="emp-status"><option value="نشط">نشط</option><option value="غير نشط">غير نشط</option></select></div>
+              </div>
             </div>
+
+            <div class="emp-group">
+              <div class="emp-group-title">المستندات (ارفع صورة أو PDF لكل مستند)</div>
+              <div class="emp-docs">
+                <div class="emp-doc">
+                  <div class="emp-doc-title">صورة البطاقة</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-idcopy" data-doc="idcopy" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-idcopy">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="idcopy" style="display:none">مسح المرفق</button>
+                </div>
+                <div class="emp-doc">
+                  <div class="emp-doc-title">شهادة الميلاد</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-birth" data-doc="birth" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-birth">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="birth" style="display:none">مسح المرفق</button>
+                </div>
+                <div class="emp-doc">
+                  <div class="emp-doc-title">صورة شخصية</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-photo" data-doc="photo" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-photo">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="photo" style="display:none">مسح المرفق</button>
+                </div>
+                <div class="emp-doc">
+                  <div class="emp-doc-title">صورة رخصة القيادة</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-license" data-doc="license" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-license">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="license" style="display:none">مسح المرفق</button>
+                </div>
+                <div class="emp-doc">
+                  <div class="emp-doc-title">فيش جنائى</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-criminal" data-doc="criminal" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-criminal">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="criminal" style="display:none">مسح المرفق</button>
+                </div>
+                <div class="emp-doc">
+                  <div class="emp-doc-title">شهادة المؤهل الدراسى</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-qual" data-doc="qual" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-qual">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="qual" style="display:none">مسح المرفق</button>
+                </div>
+                <div class="emp-doc">
+                  <div class="emp-doc-title">الموقف من التجنيد</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-military" data-doc="military" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-military">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="military" style="display:none">مسح المرفق</button>
+                </div>
+                <div class="emp-doc">
+                  <div class="emp-doc-title">كعب عمل</div>
+                  <input type="file" class="emp-doc-input" id="emp-doc-workletter" data-doc="workletter" accept="image/*,application/pdf" />
+                  <div class="emp-doc-prev" id="emp-doc-prev-workletter">مفيش مرفق</div>
+                  <button type="button" class="btn btn-outline emp-doc-rm" data-doc="workletter" style="display:none">مسح المرفق</button>
+                </div>
+              </div>
+              <div class="emp-store" id="emp-store">المساحة المستخدمة: —</div>
+            </div>
+
           </div>
 
           <div class="scan-box">
@@ -533,7 +650,16 @@
             </div>
           </div>
 
-          <button type="submit" class="btn btn-teal">حفظ بيانات العضو</button>
+          <div class="emp-actions">
+            <button type="button" class="btn btn-outline" id="emp-new-btn">جديد</button>
+            <button type="button" class="btn btn-outline" id="emp-edit-btn">تعديل</button>
+            <button type="submit" class="btn btn-teal" id="emp-save-btn">حفظ</button>
+            <button type="button" class="btn btn-danger" id="emp-del-btn">حذف</button>
+            <button type="button" class="btn btn-outline" id="emp-find-btn">بحث</button>
+            <button type="button" class="btn btn-primary" id="emp-print-btn">طباعة ملف الموظف</button>
+            <button type="button" class="btn btn-outline" id="emp-cancel-btn">إلغاء / تفريغ الحقول</button>
+          </div>
+                    <button type="submit" class="btn btn-teal">حفظ بيانات العضو</button>
           <button type="button" class="btn btn-outline" id="emp-cancel-btn">إلغاء / تفريغ الحقول</button>
         </form>
       </div>
@@ -1948,8 +2074,9 @@
     function insurableWageOf(e, P) {
       P = P || getPolicy();
       const basic = Math.max(0, Number(e.basic || 0));
-      if (basic <= 0) return 0;
-      let base = basic + (P.insOnAllow ? Math.max(0, Number(e.allow || 0)) : 0);
+      const insBasic = Math.max(0, Number(e.insBasic || 0));
+      if (basic <= 0 && insBasic <= 0) return 0;
+      let base = insBasic > 0 ? insBasic : basic + (P.insOnAllow ? Math.max(0, Number(e.allow || 0)) : 0);
       if (P.insMin > 0) base = Math.max(base, P.insMin);
       if (P.insCap > 0) base = Math.min(base, P.insCap);
       return base;
@@ -2768,12 +2895,17 @@
       document.getElementById('emp-basic').value = e.basic;
       document.getElementById('emp-allow').value = e.allow;
       if (document.getElementById('emp-bonus')) document.getElementById('emp-bonus').value = e.bonus || 0;
+      if (document.getElementById('emp-nid')) document.getElementById('emp-nid').value = e.nid || '';
       if (document.getElementById('emp-penalty')) document.getElementById('emp-penalty').value = e.penalty || 0;
       if (document.getElementById('emp-penalty-days')) document.getElementById('emp-penalty-days').value = e.penaltyDays || 0;
       if (document.getElementById('emp-hire-date')) document.getElementById('emp-hire-date').value = e.hireDate || '';
       if (document.getElementById('emp-leave-opening')) document.getElementById('emp-leave-opening').value = e.leaveOpening || 0;
       if (document.getElementById('emp-tax')) document.getElementById('emp-tax').value = e.tax || 0;
+      if (document.getElementById('emp-fund')) document.getElementById('emp-fund').value = e.fund || 0;
+      if (document.getElementById('emp-loads')) document.getElementById('emp-loads').value = e.loads || 0;
+      if (document.getElementById('emp-loans2')) document.getElementById('emp-loans2').value = e.loans2 || 0;
       document.getElementById('emp-status').value = e.status;
+      if (typeof empFill === 'function') empFill(e);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -2838,6 +2970,7 @@
         const basic = Number(document.getElementById('emp-basic').value || 0);
         const allow = Number(document.getElementById('emp-allow').value || 0);
         const bonus = Math.max(0, Number(document.getElementById('emp-bonus')?.value || 0));
+        const nid = (document.getElementById('emp-nid')?.value || '').trim();
         const penalty = Number(document.getElementById('emp-penalty')?.value || 0);
         const penaltyDays = Math.max(0, Number(document.getElementById('emp-penalty-days')?.value || 0));
         const hireDate = document.getElementById('emp-hire-date')?.value || '';
@@ -2846,7 +2979,9 @@
         const loads = Math.max(0, Number(document.getElementById('emp-loads')?.value || 0));
         const loans2 = Math.max(0, Number(document.getElementById('emp-loans2')?.value || 0));
         const fund = Math.max(0, Number(document.getElementById('emp-fund')?.value || 0));
-        const status = document.getElementById('emp-status').value;
+        const statusSel = document.getElementById('emp-status').value;
+        const activeEl = document.getElementById('emp-active');
+        const status = (activeEl && !activeEl.checked) ? 'غير نشط' : statusSel;
 
         if (!code || !name) {
           showFeedback('emp-feedback', 'يرجى إدخال كود العضو والاسم الكامل.', true);
@@ -2874,6 +3009,7 @@
           basic: isNaN(basic) ? 0 : basic,
           allow: isNaN(allow) ? 0 : allow,
           bonus: isNaN(bonus) ? 0 : bonus,
+          nid: nid,
           penalty: isNaN(penalty) ? 0 : penalty,
           penaltyDays: isNaN(penaltyDays) ? 0 : penaltyDays,
           hireDate: hireDate,
@@ -2882,6 +3018,7 @@
           loads: isNaN(loads) ? 0 : loads,
           loans2: isNaN(loans2) ? 0 : loans2,
           fund: isNaN(fund) ? 0 : fund,
+          ...empCollect(),
           status
         };
         let saved = false;
@@ -4810,9 +4947,46 @@
     employees: [
       { key: 'code', label: 'الكود', al: CODE_AL },
       { key: 'name', label: 'الاسم', al: NAME_AL },
+      { key: 'nid', label: 'الرقم القومي', al: ['الرقمالقومي', 'الرقمالقومى', 'القومي', 'القومى', 'nationalid', 'nationalnumber', 'idnumber', 'nationalno', 'رقمالبطاقه', 'رقمالبطاقة', 'ssn'] },
+      { key: 'phone', label: 'الهاتف', al: ['رقمالهاتف', 'رقمالمحمول', 'المحمول', 'الموبايل', 'الموبيل', 'الهاتف', 'التليفون', 'الجوال', 'phone', 'mobile', 'tel'] },
+      { key: 'dept', label: 'الإدارة', al: ['الادارهالفرع', 'الادارهالقسم', 'الاداره', 'القسم', 'الاقسام', 'الفرع', 'department', 'dept', 'section', 'branch'] },
+      { key: 'role', label: 'المسمى', al: ['المسميوظيفي', 'المسمي', 'الوظيفه', 'الوظيفة', 'الوظيفي', 'وظيفي', 'job', 'title', 'position'] },
       { key: 'basic', label: 'الراتب الأساسي', al: ['الراتبالاساسي', 'الاساسي', 'الراتب', 'basic', 'basicsalary', 'salary'] },
+      { key: 'meal', label: 'بدل وجبة', al: ['بدلوجبه', 'بدلوجبة', 'وجبه', 'meal'] },
+      { key: 'transport', label: 'بدل انتقال', al: ['بدلانتقال', 'انتقال', 'مواصلات', 'transport', 'transfer'] },
+      { key: 'loads', label: 'تحميلات', al: ['تحميلات', 'تحميل', 'loads'] },
+      { key: 'loans2', label: 'أقساط قروض', al: ['اقساطقروض', 'اقساط', 'قروض', 'loans'] },
+      { key: 'fund', label: 'صندوق زمالة', al: ['صندوقزماله', 'زماله', 'fund'] },
       { key: 'allow', label: 'البدلات', al: ['البدلاتالثابته', 'البدلات', 'بدلات', 'allowance', 'allowances', 'allow'] },
-      { key: 'bonus', label: 'الحوافز', al: ['الحوافز', 'حوافز', 'المكافاه', 'مكافاه', 'bonus', 'incentive'] }
+      { key: 'absent', label: 'أيام الغياب', al: ['ايامالغياب', 'الغياب', 'غياب', 'absent', 'absences', 'absentdays'] },
+      { key: 'late', label: 'ساعات التأخير', al: ['ساعاتالتاخير', 'التاخير', 'تاخير', 'late', 'latehours'] },
+      { key: 'overtime', label: 'ساعات الإضافي', al: ['ساعاتالاضافي', 'الاضافي', 'اضافي', 'overtime', 'ot', 'othours'] },
+      { key: 'bonus', label: 'الحوافز', al: ['الحوافز', 'حوافز', 'المكافاه', 'مكافاه', 'bonus', 'incentive'] },
+      { key: 'penaltyDays', label: 'أيام الجزاء', al: ['ايامالجزاء', 'ايامجزاء', 'الجزاء', 'جزاءات', 'جزاء', 'penaltydays', 'penalty'] },
+      { key: 'penalty', label: 'خصومات إدارية', al: ['خصوماتاداريه', 'خصوماتاخري', 'خصماداري', 'خصومات', 'otherdeduction'] },
+      { key: 'tax', label: 'الضريبة', al: ['ضريبهكسبالعمل', 'الضريبه', 'ضريبه', 'tax'] },
+      { key: 'leaveOpening', label: 'رصيد مُرحّل', al: ['رصيدالاجازه', 'رصيداجازه', 'رصيدمرحل', 'openingleave'] },
+      { key: 'hireDate', label: 'تاريخ التعيين', al: ['تاريخالتعيين', 'تاريخالتوظيف', 'تاريخالبدء', 'hiredate', 'startdate'] },
+      { key: 'gov', label: 'المحافظة', al: ['المحافظه', 'محافظه', 'gov', 'governorate'] },
+      { key: 'district', label: 'الحي السكنى', al: ['الحيسكني', 'الحيسكنى', 'الحي', 'المنطقه', 'district', 'area'] },
+      { key: 'address', label: 'العنوان', al: ['العنوان', 'address'] },
+      { key: 'qual', label: 'المؤهل الدراسى', al: ['المؤهلالدراسي', 'المؤهلالدراسى', 'المؤهل', 'qualification', 'education'] },
+      { key: 'gender', label: 'النوع', al: ['النوع', 'الجنس', 'gender', 'sex'] },
+      { key: 'religion', label: 'الديانة', al: ['الديانه', 'religion'] },
+      { key: 'birth', label: 'تاريخ الميلاد', al: ['تاريخالميلاد', 'الميلاد', 'birthdate', 'birth'] },
+      { key: 'marital', label: 'الحالة الاجتماعية', al: ['الحالهالاجتماعيه', 'الاجتماعيه', 'marital', 'maritalstatus'] },
+      { key: 'military', label: 'الموقف من التجنيد', al: ['الموقفمنالتجنيد', 'التجنيد', 'military', 'militarystatus'] },
+      { key: 'insStatus', label: 'الحالة التأمينية', al: ['الحالهالتامينيه', 'التامينيه', 'insurancestatus'] },
+      { key: 'insNo', label: 'الرقم التأمينى', al: ['الرقمالتاميني', 'الرقمالتامينى', 'رقمالتامينات', 'insuranceno', 'insurancenumber'] },
+      { key: 'insOffice', label: 'مكتب التأمينات', al: ['مكتبالتامينات', 'مكتبالتامين', 'insuranceoffice'] },
+      { key: 'insStart', label: 'تاريخ بدء التأمين', al: ['تاريخبدءالتامين', 'بدايهالتامين', 'insurancestart'] },
+      { key: 'insEnd', label: 'تاريخ نهاية التأمين', al: ['تاريخنهايهالتامين', 'نهايهالتامين', 'insuranceend'] },
+      { key: 'insBasic', label: 'اساسي التأمين', al: ['اساسيالتامينات', 'اساسيالتامين', 'اساسي', 'اساسى', 'insurancebasic'] },
+      { key: 'insVar', label: 'متغير التأمينات', al: ['متغيرالتامينات', 'المتغير', 'insurancevariable'] },
+      { key: 'leaveDate', label: 'تاريخ ترك العمل', al: ['تاريختركالعمل', 'تاريخالانتهاء', 'leavedate', 'enddate'] },
+      { key: 'leaveReason', label: 'سبب ترك العمل', al: ['سببتركالعمل', 'سببالترك', 'leavingreason', 'reason'] },
+      { key: 'workStatus', label: 'حالة العمل', al: ['حالهالعمل', 'حالهالموظف', 'workingstatus', 'active'] },
+      { key: 'status', label: 'الحالة', al: ['الحاله', 'حالهالعضو', 'status'] }
     ],
 
     attendance: [
@@ -4996,7 +5170,7 @@
           if (nn.length && Math.min.apply(null, nn) >= 500 && Math.max.apply(null, nn) <= 1000000) { guess = 'basic'; conf = 0.4; }
         }
       }
-      var allowed = kind === 'attendance' ? ['code', 'name'] : ['code', 'name', 'basic', 'allow'];
+      var allowed = kind === 'attendance' ? ['code', 'name'] : ['code', 'name', 'nid', 'basic', 'allow', 'dept', 'role'];
       if (guess && allowed.indexOf(guess) === -1) { guess = null; conf = 0; }
       var money = allDigits && !seq && vals.every(function (v) { return v.length < 14; }) &&
         vals.map(Number).every(function (n) { return n >= 500 && n <= 1000000; });
@@ -5007,7 +5181,7 @@
     var map = {};
     cand.forEach(function (c) {
       if (!c.guess) return;
-      var ok = kind === 'attendance' ? ['code', 'name'] : ['code', 'name', 'basic', 'allow'];
+      var ok = kind === 'attendance' ? ['code', 'name'] : ['code', 'name', 'nid', 'basic', 'allow', 'dept', 'role'];
       if (ok.indexOf(c.guess) === -1) return;
       if (map[c.guess] === undefined) { map[c.guess] = c.ix; return; }
       if (c.money && map.basic === undefined) map.basic = c.ix;
@@ -5156,7 +5330,7 @@
       h += '<div class="table-wrap"><table class="table-compact"><thead><tr><th>العمود</th><th>أمثلة من البيانات</th><th>يتعامل كإيه؟</th></tr></thead><tbody>';
       var opts = p.kind === 'attendance'
         ? [['', 'تجاهل'], ['code', 'الكود'], ['name', 'الاسم']]
-        : [['', 'تجاهل'], ['code', 'الكود'], ['name', 'الاسم'], ['basic', 'الراتب الأساسي'], ['allow', 'البدلات'], ['bonus', 'الحوافز']];
+        : [['', 'تجاهل'], ['code', 'الكود'], ['name', 'الاسم'], ['nid', 'الرقم القومي'], ['dept', 'الإدارة'], ['role', 'الوظيفة'], ['basic', 'الراتب الأساسي'], ['allow', 'البدلات'], ['bonus', 'الحوافز'], ['phone', 'الهاتف'], ['absent', 'أيام الغياب'], ['overtime', 'ساعات الإضافي'], ['penaltyDays', 'أيام الجزاء'], ['gov', 'المحافظة'], ['district', 'الحي'], ['address', 'العنوان'], ['qual', 'المؤهل'], ['gender', 'النوع'], ['religion', 'الديانة'], ['birth', 'تاريخ الميلاد'], ['marital', 'الحالة الاجتماعية'], ['military', 'الموقف من التجنيد'], ['insStatus', 'الحالة التأمينية'], ['insNo', 'الرقم التأمينى'], ['insOffice', 'مكتب التأمينات'], ['insStart', 'بدء التأمين'], ['insEnd', 'نهاية التأمين'], ['insBasic', 'اساسي التأمين'], ['insVar', 'متغير التأمينات'], ['leaveDate', 'تاريخ ترك العمل'], ['leaveReason', 'سبب ترك العمل'], ['workStatus', 'حالة العمل']];
       (p.samples || []).forEach(function (s) {
         var cur = '';
         Object.keys(p.map || {}).forEach(function (k) { if (p.map[k] === s.ix) cur = k; });
@@ -5185,13 +5359,13 @@
 
     h += '<div class="table-wrap"><table class="table-compact"><thead><tr>';
     if (p.kind === 'attendance') h += '<th>الكود</th><th>الاسم</th><th>التاريخ</th><th>الوقت</th><th>النوع</th>';
-    else h += '<th>الكود</th><th>الاسم</th><th>الراتب الأساسي</th><th>البدلات</th><th>الحوافز</th><th>الوضع</th>';
+    else h += '<th>الكود</th><th>الاسم</th><th>الإدارة</th><th>الأساسي</th><th>البدلات</th><th>الحوافز</th><th>الوضع</th>';
     h += '</tr></thead><tbody>';
     p.rows.slice(0, 10).forEach(function (r) {
       if (p.kind === 'attendance') {
         h += '<tr><td>' + r.emp.code + '</td><td>' + r.emp.name + '</td><td>' + (r.date || '-') + '</td><td>' + (r.time || '-') + '</td><td>' + r.type + '</td></tr>';
       } else {
-        h += '<tr><td>' + (r.code || '') + '</td><td>' + (r.name || (r._emp ? r._emp.name : '')) + '</td><td>' + (r.basic || '-') + '</td><td>' + (r.allow || '-') + '</td><td>' + (r.bonus || '-') + '</td><td>' + (r._emp ? 'تحديث' : 'إضافة') + '</td></tr>';
+        h += '<tr><td>' + (r.code || '') + '</td><td>' + (r.name || (r._emp ? r._emp.name : '')) + '</td><td>' + (r.dept || (r._emp ? r._emp.dept : '-')) + '</td><td>' + (r.basic || '-') + '</td><td>' + (r.allow || '-') + '</td><td>' + (r.bonus || '-') + '</td><td>' + (r._emp ? 'تحديث' : 'إضافة') + '</td></tr>';
       }
     });
     h += '</tbody></table></div>';
@@ -5247,7 +5421,7 @@
       });
     } else {
       p.rows.forEach(function (r) {
-        var numFields = ['basic', 'allow', 'meal', 'transport', 'loads', 'loans2', 'fund', 'absent', 'late', 'overtime', 'bonus', 'penaltyDays', 'penalty', 'tax', 'leaveOpening'];
+        var numFields = ['basic', 'allow', 'meal', 'transport', 'loads', 'loans2', 'fund', 'absent', 'late', 'overtime', 'bonus', 'penaltyDays', 'penalty', 'tax', 'leaveOpening', 'insBasic', 'insVar'];
         var patch = {};
         Object.keys(r).forEach(function (k) { if (k.charAt(0) !== '_') patch[k] = r[k]; });
         numFields.forEach(function (k) {
@@ -5258,10 +5432,19 @@
           }
         });
         if (patch.hireDate) patch.hireDate = toDate(patch.hireDate);
+        ['birth', 'insStart', 'insEnd', 'leaveDate'].forEach(function (k) { if (patch[k]) patch[k] = toDate(patch[k]); });
+        if (patch.workStatus !== undefined) {
+          var wv = String(patch.workStatus).trim().toLowerCase();
+          var off = ['0', 'false', 'no', 'غير نشط', 'متوقف', 'منتهي', 'استقال'].indexOf(wv) !== -1;
+          patch.status = off ? 'غير نشط' : 'نشط';
+          patch.active = !off;
+          delete patch.workStatus;
+        }
         ['code', 'nid'].forEach(function (k) {
           if (patch[k] !== undefined && patch[k] !== null && String(patch[k]).trim() !== '') patch[k] = String(patch[k]).trim();
         });
-        if (patch.status && ['نشط', 'موقوف'].indexOf(patch.status) === -1) delete patch.status;
+        if (patch.status && ['نشط', 'غير نشط', 'موقوف'].indexOf(patch.status) === -1) delete patch.status;
+        if (patch.status && patch.active === undefined) patch.active = (patch.status === 'نشط');
         if (r._emp) {
           Object.keys(patch).forEach(function (k) { r._emp[k] = patch[k]; });
           updated++;
@@ -5277,8 +5460,10 @@
             leaveOpening: patch.leaveOpening || 0, tax: patch.tax || 0,
             nid: patch.nid || '',
             status: patch.status || 'نشط',
-            absent: patch.absent || 0, overtime: patch.overtime || 0, late: patch.late || 0, bonus: patch.bonus || 0
+            absent: patch.absent || 0, overtime: patch.overtime || 0, late: patch.late || 0, bonus: patch.bonus || 0,
+            active: patch.active === undefined ? true : !!patch.active, docs: {}
           };
+          Object.keys(patch).forEach(function (k) { if (base[k] === undefined) base[k] = patch[k]; });
           if (base.dept && !state.departments.some(function (d) { return (d.name || '').trim() === base.dept; })) {
             state.departments.push({ id: Date.now() + Math.floor(Math.random() * 500), name: base.dept, manager: '', location: base.dept, targetRate: 95 });
           }
@@ -7326,8 +7511,8 @@
     if (!b) return;
     b.addEventListener('click', function () {
       dl('نموذج_شيت_الأعضاء_يسر_HR.csv', [
-        ['الكود', 'الاسم', 'الراتب الأساسي', 'البدلات', 'الحوافز'],
-        ['EMP-01', 'مثال موظف', '6000', '500', '300']
+        ['الكود', 'الاسم', 'الرقم القومي', 'الإدارة', 'الوظيفة', 'الراتب الأساسي', 'بدل وجبة', 'بدل انتقال', 'البدلات', 'أيام الغياب', 'ساعات الإضافي', 'الحوافز', 'أيام الجزاء'],
+        ['EMP-01', 'مثال موظف', '29001011234567', 'الإدارة العليا', 'محاسب', '6000', '300', '200', '500', '0', '0', '0', '0']
       ]);
     });
   }
@@ -7336,29 +7521,335 @@
 
 </script>
 <script>
-
-/* ---------- نموذج العضو: خمس خانات بس ---------- */
 (function () {
-  var HIDE = ['emp-phone', 'emp-dept', 'emp-role', 'emp-penalty-days', 'emp-penalty', 'emp-hire-date',
-    'emp-leave-opening', 'emp-tax', 'emp-loads', 'emp-loans2', 'emp-fund', 'emp-status'];
-  function tidy() {
-    HIDE.forEach(function (id) {
-      var elx = document.getElementById(id);
-      if (elx && elx.closest) { var fg = elx.closest('.form-group'); if (fg) fg.style.display = 'none'; }
+  var DOCS = [['idcopy', 'صورة البطاقة'], ['birth', 'شهادة الميلاد'], ['photo', 'صورة شخصية'], ['license', 'صورة رخصة القيادة'],
+              ['criminal', 'فيش جنائى'], ['qual', 'شهادة المؤهل الدراسى'], ['military', 'الموقف من التجنيد'], ['workletter', 'كعب عمل']];
+  var TEXT = ['gov', 'district', 'address', 'qual', 'gender', 'religion', 'birth', 'marital', 'military',
+              'insStatus', 'insNo', 'insOffice', 'insStart', 'insEnd', 'leaveDate', 'leaveReason'];
+  var PENDING = {};
+  var STORE_LIMIT = 4400000;   // chars kept in localStorage, ~5 MB browsers cap
+  var IMG_MAX = 900, IMG_Q = 0.6, DOC_MAX = 420000, PDF_MAX = 500000;
+
+  var IDMAP = { insStatus: 'ins-status', insNo: 'ins-no', insOffice: 'ins-office', insStart: 'ins-start',
+                insEnd: 'ins-end', leaveDate: 'leave-date', leaveReason: 'leave-reason' };
+  function el(k) { return document.getElementById('emp-' + (IDMAP[k] || k)); }
+  function getv(k) { var e = el(k); return e ? String(e.value || '').trim() : ''; }
+  function setv(k, v) {
+    var e = el(k);
+    if (!e) return;
+    var val = (v === undefined || v === null) ? '' : v;
+    if (e.tagName === 'SELECT' && val !== '') {
+      var found = false;
+      for (var i = 0; i < e.options.length; i++) { if (e.options[i].value === String(val) || e.options[i].text === String(val)) { found = true; break; } }
+      if (!found) { var o = document.createElement('option'); o.text = String(val); e.appendChild(o); }
+    }
+    e.value = String(val);
+  }
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(2) + ' ميجا' : Math.round(n / 1024) + ' كيلو'; }
+  function storeSize() { return (localStorage.getItem('yusr_hr_v10') || '').length; }
+
+  function updateMeter() {
+    var box = document.getElementById('emp-store');
+    if (!box) return;
+    var used = storeSize(), docs = 0;
+    Object.keys(PENDING).forEach(function (k) { docs += JSON.stringify(PENDING[k]).length; });
+    var pct = Math.min(100, Math.round((used + docs) * 100 / STORE_LIMIT));
+    box.innerHTML = 'المساحة المستخدمة في المتصفح: <b>' + kb(used + docs) + '</b> من ' + kb(STORE_LIMIT) + ' (' + pct + '%)' +
+      (docs ? ' — منها ' + kb(docs) + ' مرفقات في الفورم' : '') +
+      '<span class="emp-store-bar"><i style="width:' + pct + '%"></i></span>';
+  }
+
+  function renderDocs() {
+    DOCS.forEach(function (d) {
+      var k = d[0], prev = document.getElementById('emp-doc-prev-' + k), rm = document.querySelector('.emp-doc-rm[data-doc="' + k + '"]');
+      var f = PENDING[k];
+      if (!prev) return;
+      if (!f) { prev.innerHTML = 'مفيش مرفق'; if (rm) rm.style.display = 'none'; return; }
+      if (String(f.t || '').indexOf('pdf') !== -1) prev.innerHTML = '<span class="emp-pdf">PDF: ' + (f.n || 'ملف') + ' (' + kb(f.s || 0) + ')</span>';
+      else prev.innerHTML = '<img src="' + f.d + '" alt="" /><span class="emp-doc-size">' + kb(f.s || 0) + '</span>';
+      if (rm) rm.style.display = '';
     });
-    var box = document.querySelector('.scan-box');
-    if (box) box.style.display = 'none';
-    var card = document.getElementById('emp-form');
-    if (card) {
-      Array.prototype.forEach.call(card.querySelectorAll('.form-group'), function (g) {
-        var inp = g.querySelector('input,select');
-        if (!inp) return;
-        if (['emp-code', 'emp-name', 'emp-basic', 'emp-allow', 'emp-bonus'].indexOf(inp.id) === -1) g.style.display = 'none';
+    updateMeter();
+  }
+
+  function readFile(file, asText) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function (e) { res(e.target.result); };
+      r.onerror = function () { rej(new Error('مش عرفت أقرأ الملف')); };
+      if (asText) r.readAsDataURL(file); else r.readAsDataURL(file);
+    });
+  }
+
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function (e) {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.width, h = img.height;
+          if (w > h && w > IMG_MAX) { h = Math.round(h * IMG_MAX / w); w = IMG_MAX; }
+          else if (h >= w && h > IMG_MAX) { w = Math.round(w * IMG_MAX / h); h = IMG_MAX; }
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          var d = c.toDataURL('image/jpeg', IMG_Q);
+          if (d.length > DOC_MAX) d = c.toDataURL('image/jpeg', 0.45);
+          resolve({ d: d, w: w, h: h });
+        };
+        img.onerror = function () { reject(new Error('الصورة مش مقروءة')); };
+        img.src = e.target.result;
+      };
+      r.onerror = function () { reject(new Error('مش عرفت أقرأ الصورة')); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  function attach(key, file) {
+    if (!file) return Promise.resolve();
+    var isPdf = String(file.type || '').indexOf('pdf') !== -1 || /\.pdf$/i.test(file.name || '');
+    var refuse = function (why) {
+      showFeedback('emp-feedback', 'مرفوض: الملف «' + file.name + '» ' + why, true);
+      var inp = document.getElementById('emp-doc-' + key);
+      if (inp) inp.value = '';
+    };
+    var fits = function (extra) {
+      return storeSize() + JSON.stringify(PENDING).length + extra <= STORE_LIMIT;
+    };
+    if (isPdf) {
+      if (file.size > PDF_MAX) { refuse('أكبر من ' + kb(PDF_MAX) + ' — اضغطه أو ارفع صورة منه بدل الـPDF.'); return Promise.resolve(); }
+      return readFile(file).then(function (d) {
+        var rec = { n: file.name, t: 'application/pdf', d: d, s: Math.round(d.length * 0.75), at: new Date().toISOString().slice(0, 10) };
+        if (!fits(JSON.stringify(rec).length)) { refuse('هيوّتي المساحة الفاضية في المتصفح (' + kb(STORE_LIMIT) + '). امسح مرفق قديم أو ارفع ملف أصغر.'); return; }
+        PENDING[key] = rec; renderDocs();
+      }).catch(function (err) { refuse(err.message); });
+    }
+    if (String(file.type || '').indexOf('image') === -1 && !/\.(jpe?g|png|webp|heic|bmp)$/i.test(file.name || '')) {
+      refuse('نوعه مش صورة ولا PDF.'); return Promise.resolve();
+    }
+    return shrinkImage(file).then(function (res) {
+      var rec = { n: file.name, t: 'image/jpeg', d: res.d, s: Math.round(res.d.length * 0.75), w: res.w, h: res.h, at: new Date().toISOString().slice(0, 10) };
+      if (rec.d.length > DOC_MAX) { refuse('كبر أوي بعد التصغير (' + kb(rec.s) + ').'); return; }
+      if (!fits(JSON.stringify(rec).length)) { refuse('هيوّتي المساحة الفاضية في المتصفح (' + kb(STORE_LIMIT) + '). امسح مرفق قديم أو ارفع صورة أصغر.'); return; }
+      PENDING[key] = rec; renderDocs();
+    }).catch(function (err) { refuse(err.message); });
+  }
+
+  window.empCollect = function () {
+    var o = {};
+    TEXT.forEach(function (k) { o[k] = getv(k); });
+    o.insBasic = Math.max(0, Number(getv('ins-basic') || 0));
+    o.insVar = Math.max(0, Number(getv('ins-var') || 0));
+    var a = el('active');
+    o.active = a ? !!a.checked : true;
+    var docs = {};
+    Object.keys(PENDING).forEach(function (k) { docs[k] = PENDING[k]; });
+    o.docs = docs;
+    setTimeout(updateMeter, 900);
+    return o;
+  };
+
+  window.empFill = function (e) {
+    PENDING = {};
+    if (e && e.docs) {
+      Object.keys(e.docs).forEach(function (k) {
+        var v = e.docs[k];
+        if (v && v.d) PENDING[k] = v;
       });
     }
+    DOCS.forEach(function (d) { var i = document.getElementById('emp-doc-' + d[0]); if (i) i.value = ''; });
+    if (!e) { renderDocs(); return; }
+    TEXT.forEach(function (k) { setv(k, e[k]); });
+    setv('ins-basic', e.insBasic || 0);
+    setv('ins-var', e.insVar || 0);
+    var a = el('active');
+    if (a) a.checked = (e.active === undefined || e.active === null) ? (e.status !== 'غير نشط') : !!e.active;
+    renderDocs();
+  };
+
+  function currentRecord() {
+    var editId = document.getElementById('edit-id');
+    if (editId && editId.value) {
+      var byId = state.employees.find(function (x) { return String(x.id) === String(editId.value); });
+      if (byId) return byId;
+    }
+    var code = getv('code').toLowerCase();
+    if (code) {
+      var byCode = state.employees.find(function (x) { return String(x.code || '').trim().toLowerCase() === code; });
+      if (byCode) return byCode;
+    }
+    var name = getv('name');
+    if (name) {
+      var byName = state.employees.find(function (x) { return String(x.name || '').trim() === name; });
+      if (byName) return byName;
+    }
+    return null;
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tidy); else tidy();
-  setTimeout(tidy, 400);
+
+  var FIELDSET = [
+    ['بيانات الوظيفة', [['رقم الموظف', 'code'], ['الاسم', 'name'], ['الادارة - الفرع', 'dept'], ['الوظيفة', 'role'],
+                        ['تاريخ التعيين', 'hireDate'], ['حالة العمل', 'active'], ['تاريخ ترك العمل', 'leaveDate'], ['سبب ترك العمل', 'leaveReason']]],
+    ['البيانات الشخصية', [['المحافظة', 'gov'], ['الحي السكنى', 'district'], ['العنوان', 'address'], ['المؤهل الدراسى', 'qual'],
+                          ['النوع', 'gender'], ['الديانة', 'religion'], ['تاريخ الميلاد', 'birth'], ['الحالة الاجتماعية', 'marital'],
+                          ['الموقف من التجنيد', 'military'], ['رقم المحمول', 'phone'], ['رقم البطاقة', 'nid']]],
+    ['التأمينات', [['الحالة التأمينية', 'insStatus'], ['الرقم التأمينى', 'insNo'], ['مكتب التأمينات', 'insOffice'],
+                   ['تاريخ بدء التأمين', 'insStart'], ['تاريخ نهاية التأمين', 'insEnd'], ['اساسي', 'insBasic'], ['متغير التأمينات', 'insVar']]],
+    ['بيانات المرتب', [['الراتب الأساسي', 'basic'], ['البدلات الثابتة', 'allow'], ['الحوافز', 'bonus'], ['أيام الجزاء', 'penaltyDays'],
+                       ['خصومات أخرى', 'penalty'], ['صندوق زمالة', 'fund'], ['تحميلات', 'loads'], ['أقساط قروض', 'loans2'],
+                       ['رصيد إجازة مُرحّل', 'leaveOpening'], ['ضريبة كسب العمل', 'tax'], ['الحالة الوظيفية', 'status']]]
+  ];
+
+  function printCss() {
+    if (document.getElementById('emp-print-style')) return;
+    var st = document.createElement('style');
+    st.id = 'emp-print-style';
+    st.textContent = '#emp-print-root{display:none}' +
+      '.emp-page{font-size:12px;color:#111;background:#fff}' +
+      '.emp-p-head{border-bottom:2px solid #0f766e;padding-bottom:6px;margin-bottom:10px}' +
+      '.emp-p-org{font-size:16px;font-weight:700;color:#0f766e}' +
+      '.emp-p-title{font-size:14px;font-weight:700;margin-top:2px}' +
+      '.emp-p-sub{font-size:12px;color:#334155;margin-top:2px}' +
+      '.emp-p-sec{font-weight:700;background:#f1f5f9;border:1px solid #cbd5e1;border-bottom:0;padding:4px 6px;margin-top:8px;font-size:12px}' +
+      'table.emp-p-tbl{width:100%;border-collapse:collapse}' +
+      'table.emp-p-tbl td{border:1px solid #cbd5e1;padding:3px 6px;font-size:11px}' +
+      'table.emp-p-tbl td.lbl{background:#f8fafc;font-weight:600;width:15%}' +
+      '.emp-p-docs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}' +
+      '.emp-p-docs div{border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:9px}' +
+      '.emp-p-docs img{width:100%;height:95px;object-fit:contain}' +
+      '.emp-p-foot{margin-top:10px;font-size:10px;color:#64748b;display:flex;justify-content:space-between}' +
+      '@media print{body.emp-printing > *:not(#emp-print-root){display:none!important}' +
+      '#emp-print-root{display:block!important}' +
+      '.emp-page{width:210mm;min-height:296mm;padding:10mm 10mm;margin:0}' +
+      '@page{size:A4 portrait;margin:0}}';
+    document.head.appendChild(st);
+  }
+
+  window.printEmpFile = function () {
+    printCss();
+    var rec = currentRecord();
+    if (!rec) { showFeedback('emp-feedback', 'مفيش عضو محدد — اكتب الكود أو استخدم «بحث» الأول.', true); return; }
+    var live = empCollect();
+    var d = {};
+    Object.keys(rec).forEach(function (k) { d[k] = rec[k]; });
+    Object.keys(live).forEach(function (k) { if (live[k] !== '' && live[k] !== undefined) d[k] = live[k]; });
+    var fmt = function (v) { return (v === undefined || v === null || v === '') ? '—' : String(v); };
+    var P = (typeof getPolicy === 'function') ? getPolicy() : { orgName: 'شركة مصر البهية' };
+    var h = '<div class="emp-page">';
+    h += '<div class="emp-p-head"><div class="emp-p-org">' + fmt(P.orgName) + '</div>' +
+         '<div class="emp-p-title">ملف الموظف</div>' +
+         '<div class="emp-p-sub">كود الموظف: ' + fmt(d.code) + ' — ' + fmt(d.name) + '</div></div>';
+    FIELDSET.forEach(function (sec) {
+      h += '<div class="emp-p-sec">' + sec[0] + '</div><table class="emp-p-tbl">';
+      var list = sec[1], i;
+      for (i = 0; i < list.length; i += 2) {
+        h += '<tr>';
+        [list[i], list[i + 1]].forEach(function (f) {
+          if (!f) { h += '<td class="lbl"></td><td></td>'; return; }
+          var v = d[f[1]];
+          if (f[1] === 'active') v = (d.active === false || d.status === 'غير نشط') ? 'لا (ترك العمل)' : 'على رأس العمل';
+          h += '<td class="lbl">' + f[0] + '</td><td>' + fmt(v) + '</td>';
+        });
+        h += '</tr>';
+      }
+      h += '</table>';
+    });
+    var docs = d.docs || {};
+    var attached = DOCS.filter(function (x) { return docs[x[0]] && docs[x[0]].d; });
+    h += '<div class="emp-p-sec">مستندات التعيين (' + attached.length + ' من ' + DOCS.length + ')</div>';
+    if (attached.length) {
+      h += '<div class="emp-p-docs">';
+      attached.forEach(function (x) {
+        var f = docs[x[0]];
+        if (String(f.t || '').indexOf('pdf') !== -1) h += '<div>' + x[1] + '<div style="padding:24px 0;font-weight:700">PDF</div></div>';
+        else h += '<div>' + x[1] + '<img src="' + f.d + '" alt="" /></div>';
+      });
+      h += '</div>';
+    } else h += '<div style="font-size:11px;color:#64748b">مفيش مستندات مرفقة.</div>';
+    var missing = DOCS.filter(function (x) { return !(docs[x[0]] && docs[x[0]].d); }).map(function (x) { return x[1]; });
+    if (missing.length) h += '<div style="font-size:10px;color:#b91c1c;margin-top:6px">ناقص: ' + missing.join('، ') + '</div>';
+    h += '<div class="emp-p-foot"><span>طُبع في: ' + new Date().toLocaleDateString('ar-EG') + '</span><span>يسر HR</span></div></div>';
+
+    var old = document.getElementById('emp-print-root');
+    if (old) old.remove();
+    var root = document.createElement('div');
+    root.id = 'emp-print-root';
+    root.innerHTML = h;
+    document.body.appendChild(root);
+    document.body.classList.add('emp-printing');
+    var done = function () {
+      document.body.classList.remove('emp-printing');
+      var r = document.getElementById('emp-print-root');
+      if (r) r.remove();
+      window.removeEventListener('afterprint', done);
+    };
+    window.addEventListener('afterprint', done);
+    setTimeout(function () { window.print(); }, 60);
+    setTimeout(done, 90000);
+  };
+
+  function wire() {
+    Array.prototype.forEach.call(document.querySelectorAll('.emp-doc-input'), function (inp) {
+      inp.addEventListener('change', function () {
+        var k = inp.getAttribute('data-doc');
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        attach(k, f);
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.emp-doc-rm'), function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-doc');
+        delete PENDING[k];
+        var inp = document.getElementById('emp-doc-' + k);
+        if (inp) inp.value = '';
+        renderDocs();
+      });
+    });
+    var nb = document.getElementById('emp-new-btn');
+    if (nb) nb.addEventListener('click', function () {
+      clearEmpForm();
+      empFill(null);
+      var a = el('active'); if (a) a.checked = true;
+      showFeedback('emp-feedback', 'فورم جديد — اكتب بيانات العضو وبعدها اضغط حفظ.', false);
+      document.getElementById('emp-code').focus();
+    });
+    var eb = document.getElementById('emp-edit-btn');
+    if (eb) eb.addEventListener('click', function () {
+      var rec = currentRecord();
+      if (rec) { editEmp(rec.id); showFeedback('emp-feedback', 'بنعدّل بيانات: ' + rec.name + ' (كود ' + rec.code + ')', false); }
+      else showFeedback('emp-feedback', 'مفيش عضو بالكود أو الاسم ده. اكتب الكود أو استخدم «بحث».', true);
+    });
+    var db = document.getElementById('emp-del-btn');
+    if (db) db.addEventListener('click', function () {
+      var rec = currentRecord();
+      if (!rec) { showFeedback('emp-feedback', 'مفيش عضو محدد تتحذف. اكتب الكود أو استخدم «بحث» الأول.', true); return; }
+      if (confirm('تحذف العضو ' + rec.name + ' (كود ' + rec.code + ') نهائي؟')) {
+        delEmp(rec.id);
+        clearEmpForm();
+        empFill(null);
+        showFeedback('emp-feedback', 'اتحذف: ' + rec.name, false);
+      }
+    });
+    var fb2 = document.getElementById('emp-find-btn');
+    if (fb2) fb2.addEventListener('click', function () {
+      var q = getv('code') || getv('name');
+      if (!q) { showFeedback('emp-feedback', 'اكتب كود أو اسم في الخانة الأول وبعدها اضغط بحث.', true); return; }
+      var ql = q.toLowerCase();
+      var hits = state.employees.filter(function (x) {
+        return String(x.code || '').toLowerCase().indexOf(ql) > -1 || String(x.name || '').toLowerCase().indexOf(ql) > -1;
+      });
+      var s = document.getElementById('emp-search');
+      if (s) s.value = q;
+      renderAll();
+      if (hits.length === 1) { editEmp(hits[0].id); showFeedback('emp-feedback', 'لقيت: ' + hits[0].name + ' (كود ' + hits[0].code + ')', false); }
+      else if (hits.length > 1) showFeedback('emp-feedback', 'فيه ' + hits.length + ' نتيجة ظاهرة في الجدول — دوس «تعديل» جنب اللي انت عايزه.', false);
+      else showFeedback('emp-feedback', 'مفيش عضو بالكود أو الاسم ده.', true);
+    });
+    var pb = document.getElementById('emp-print-btn');
+    if (pb) pb.addEventListener('click', function () { printEmpFile(); });
+    renderDocs();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
 
 </script>
