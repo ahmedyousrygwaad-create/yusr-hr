@@ -203,6 +203,36 @@
     .bs-note { margin-top: 8px; font-size: 12.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 12px; }
     .bs-note.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
     .bs-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    #ec-print-root, #mp-print-root { display: none; }
+    .ec-preview-wrap { display: flex; justify-content: center; padding: 10px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; }
+    .ec-card { width: 85.6mm; min-height: 54mm; background: #fff; border: 1px solid #cbd5e1; border-radius: 4mm; display: flex; overflow: hidden; color: #0f172a; box-shadow: 0 2px 10px rgba(15,23,42,.08); }
+    .ec-side { width: 11mm; flex: 0 0 11mm; background: linear-gradient(180deg, #0f172a 0%, #172554 58%, #1e3a8a 100%); display: flex; align-items: center; justify-content: center; }
+    .ec-side span { transform: rotate(-90deg); white-space: nowrap; color: #fff; font-weight: 800; font-size: 8.5px; letter-spacing: .4px; }
+    .ec-main { flex: 1; display: flex; gap: 3mm; padding: 3mm; }
+    .ec-photo { width: 17mm; height: 22mm; flex: 0 0 17mm; border-radius: 2mm; border: 1px solid #cbd5e1; object-fit: cover; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 7.5px; text-align: center; }
+    .ec-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: .8mm; min-width: 0; }
+    .ec-name { font-size: 11.5px; font-weight: 800; line-height: 1.25; }
+    .ec-role { font-size: 9.5px; color: #475569; }
+    .ec-row { display: flex; justify-content: space-between; gap: 5px; font-size: 8.2px; color: #334155; border-bottom: 1px dashed #e2e8f0; padding-bottom: .3mm; }
+    .ec-row b { font-weight: 700; color: #0f172a; }
+    .ec-qr { align-self: flex-end; flex: 0 0 auto; }
+    .ec-qr svg { display: block; }
+    @media print {
+      body.ec-printing > *:not(#ec-print-root) { display: none !important; }
+      body.ec-printing #ec-print-root { display: block !important; }
+      body.ec-printing #ec-print-root.ec-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 5mm; }
+      #ec-print-root .ec-card { box-shadow: none; page-break-inside: avoid; break-inside: avoid; }
+      body.mp-printing > *:not(#mp-print-root) { display: none !important; }
+      body.mp-printing #mp-print-root { display: block !important; }
+      #mp-print-root .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr) !important; gap: 3mm; }
+      #mp-print-root .kpi-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; }
+      #mp-print-root .kpi-value { font-size: 15px; font-weight: 800; }
+      #mp-print-root .kpi-title { font-size: 10px; color: #475569; }
+      #mp-print-root .table-wrap { overflow: visible !important; }
+      #mp-print-root table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+      #mp-print-root th, #mp-print-root td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: right; }
+      #mp-print-root table { page-break-inside: avoid; }
+    }
 
     @media (max-width: 900px) {
       body { display: block; }
@@ -489,6 +519,49 @@
 
     <!-- 2. EMPLOYEES (REFINED ADD + MANUAL ATTENDANCE & SALARY EDITING) -->
     <section id="employees" class="section">
+
+    <div class="card" id="emp-card-print">
+      <div class="card-header"><h3>بطاقة العضو - طباعة (85.6 × 54 مم)</h3></div>
+      <div id="ec-feedback" class="feedback-banner"></div>
+      <div class="form-grid">
+        <div class="form-group"><label>اختار العضو</label><select id="ec-emp-select"></select></div>
+      </div>
+      <div class="bs-actions">
+        <button type="button" class="btn btn-primary" id="ec-print">طباعة البطاقة</button>
+        <button type="button" class="btn btn-teal" id="ec-print-all">طباعة بطاقات كل الأعضاء النشطين</button>
+      </div>
+      <div class="ec-preview-wrap" style="margin-top:10px"><div id="ec-preview"></div></div>
+      <p class="note-line">
+        البطاقة بمقاس كارت هوية قياسي (85.6 × 54 مم) وفيها الاسم والوظيفة والكود والفرع وتاريخ التعيين والحالة، والصورة الشخصية لو مرفوعة في مسوغات العضو، وQR بكود العضو.
+        «طباعة البطاقة» بتطلع بطاقة واحدة، و«كل الأعضاء النشطين» بتطلع 8 بطاقات في صفحة A4. لو محتاج PDF اختار «حفظ كـ PDF» في نافذة الطباعة.
+      </p>
+    </div>
+
+    <div class="card" id="manpower-card">
+      <div class="card-header"><h3>تقرير المان باور - الأعضاء حسب الفرع والوظيفة</h3></div>
+      <div id="mp-feedback" class="feedback-banner"></div>
+      <div class="form-grid">
+        <div class="form-group"><label>الفرع / الإدارة</label><select id="mp-branch"><option value="">كل الفروع</option></select></div>
+        <div class="form-group"><label>الحالة</label>
+          <select id="mp-status">
+            <option value="active">على رأس العمل</option>
+            <option value="inactive">غير نشط</option>
+            <option value="all">الكل</option>
+          </select>
+        </div>
+        <div class="form-group"><label>بحث (اسم أو كود)</label><input type="text" id="mp-search" placeholder="اكتب اسم أو كود..." autocomplete="off" /></div>
+      </div>
+      <div class="bs-actions">
+        <button type="button" class="btn btn-primary" id="mp-print">طباعة التقرير</button>
+        <button type="button" class="btn btn-teal" id="mp-excel">تصدير Excel (.xls)</button>
+        <button type="button" class="btn btn-outline" id="mp-csv">تصدير CSV</button>
+      </div>
+      <div id="mp-body" style="margin-top:10px"></div>
+      <p class="note-line">
+        التقرير بيحسب عدد الأعضاء في كل فرع وكل وظيفة وكل حالة، والإجماليات معاه، وبيتحكم فيه فلتر الفرع وفلتر الحالة والبحث بالاسم أو الكود.
+        «طباعة التقرير» بتطلع نسخة A4 فيها نفس الأرقام، و«تصدير Excel» و«تصدير CSV» بينزلوا نفس الجدول.
+      </p>
+    </div>
 
     <div class="card" id="branch-card">
       <div class="card-header"><h3>استيراد شيت حضور الفروع (دورة 26 ← 25)</h3></div>
@@ -1023,6 +1096,7 @@
           <div class="emp-actions">
             <button type="button" class="btn btn-outline" id="emp-new-btn">جديد</button>
             <button type="button" class="btn btn-outline" id="emp-edit-btn">تعديل</button>
+            <button type="button" class="btn btn-outline" id="emp-card-btn">بطاقة العضو (طباعة)</button>
             <button type="submit" class="btn btn-teal" id="emp-save-btn">حفظ</button>
             <button type="button" class="btn btn-danger" id="emp-del-btn">حذف</button>
             <button type="button" class="btn btn-outline" id="emp-find-btn">بحث</button>
@@ -2546,6 +2620,209 @@
       };
     }
 
+    function employeeCardHtml(e) {
+      const P = getPolicy();
+      const ph = e.docs && e.docs.photo && e.docs.photo.d;
+      const photo = (ph && String(ph).indexOf('data:image') === 0)
+        ? '<img class="ec-photo" src="' + ph + '" alt="" />'
+        : '<div class="ec-photo"><span>مفيش صورة</span></div>';
+      const qr = buildQRSvg(String(e.code || e.name || ''), 2, 2);
+      return '<div class="ec-card">' +
+        '<div class="ec-side"><span>' + (P.orgName || '') + '</span></div>' +
+        '<div class="ec-main">' + photo +
+          '<div class="ec-body">' +
+            '<div class="ec-name">' + (e.name || '-') + '</div>' +
+            '<div class="ec-role">' + (e.role || '-') + '</div>' +
+            '<div class="ec-row"><span>الكود</span><b>' + (e.code || '-') + '</b></div>' +
+            '<div class="ec-row"><span>الفرع</span><b>' + (e.dept || '-') + '</b></div>' +
+            '<div class="ec-row"><span>التعيين</span><b>' + (e.hireDate || '-') + '</b></div>' +
+            '<div class="ec-row"><span>الحالة</span><b>' + (e.status || 'نشط') + '</b></div>' +
+          '</div>' +
+          '<div class="ec-qr">' + (qr.svg || '') + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderEmpCardPreview() {
+      const box = document.getElementById('ec-preview');
+      if (!box) return;
+      const sel = document.getElementById('ec-emp-select');
+      const all = state.employees || [];
+      if (sel) {
+        const cur = sel.value;
+        sel.innerHTML = all.length
+          ? all.map(e => '<option value="' + e.id + '">' + e.code + ' - ' + e.name + '</option>').join('')
+          : '<option value="">مفيش أعضاء</option>';
+        if (cur && all.some(e => String(e.id) === String(cur))) sel.value = cur;
+      }
+      const id = sel ? sel.value : '';
+      const e = all.find(x => String(x.id) === String(id)) || all[0];
+      box.innerHTML = e ? employeeCardHtml(e) : '<span style="color:var(--muted)">ضيف عضو الأول عشان تشوف البطاقة.</span>';
+    }
+
+    function printPageRule(size, margin) {
+      const st = document.createElement('style');
+      st.id = 'ec-page-rule';
+      st.textContent = '@media print { @page { size: ' + size + '; margin: ' + margin + '; } }';
+      document.head.appendChild(st);
+      return st;
+    }
+
+    function dropPageRule(st) {
+      if (st && st.parentNode) st.parentNode.removeChild(st);
+    }
+
+    function printEmployeeCards(ids) {
+      const all = state.employees || [];
+      const list = (ids && ids.length)
+        ? all.filter(e => ids.some(id => String(id) === String(e.id)))
+        : all.filter(e => e.status === 'نشط');
+      if (!list.length) { showFeedback('ec-feedback', 'مفيش أعضاء للطباعة.', true); return; }
+      const old = document.getElementById('ec-print-root');
+      if (old) old.remove();
+      const root = document.createElement('div');
+      root.id = 'ec-print-root';
+      if (list.length > 1) root.className = 'ec-grid';
+      root.innerHTML = list.map(e => employeeCardHtml(e)).join('');
+      document.body.appendChild(root);
+      const st = printPageRule('A4 portrait', '10mm');
+      document.body.classList.add('ec-printing');
+      let closed = false;
+      const done = function () {
+        if (closed) return;
+        closed = true;
+        document.body.classList.remove('ec-printing');
+        const r = document.getElementById('ec-print-root');
+        if (r) r.remove();
+        dropPageRule(st);
+        window.removeEventListener('afterprint', done);
+      };
+      window.addEventListener('afterprint', done);
+      setTimeout(function () { window.print(); }, 40);
+      setTimeout(done, 90000);
+      showFeedback('ec-feedback', 'جاهز للطباعة: ' + list.length + ' بطاقة.', false);
+    }
+
+    function mpList() {
+      const branch = document.getElementById('mp-branch')?.value || '';
+      const status = document.getElementById('mp-status')?.value || 'active';
+      const q = (document.getElementById('mp-search')?.value || '').trim().toLowerCase();
+      let list = (state.employees || []).slice();
+      if (branch) list = list.filter(e => (e.dept || '') === branch);
+      if (status === 'active') list = list.filter(e => e.status === 'نشط');
+      else if (status === 'inactive') list = list.filter(e => e.status !== 'نشط');
+      if (q) list = list.filter(e => String(e.name || '').toLowerCase().includes(q) || String(e.code || '').toLowerCase().includes(q));
+      return list;
+    }
+
+    function mpGroups(list, keyFn) {
+      const g = {};
+      list.forEach(e => { const k = keyFn(e) || 'بدون'; g[k] = (g[k] || 0) + 1; });
+      return Object.keys(g).sort((a, b) => g[b] - g[a] || String(a).localeCompare(String(b))).map(k => ({ key: k, count: g[k] }));
+    }
+
+    function mpTableHtml(title, list, keyFn) {
+      const groups = mpGroups(list, keyFn);
+      const total = list.length;
+      let html = '<h4 style="margin:14px 0 6px">' + title + '</h4><div class="table-wrap"><table class="table-compact"><thead><tr><th>' + title + '</th><th>عدد</th><th>النسبة</th></tr></thead><tbody>';
+      html += groups.length
+        ? groups.map(r => '<tr><td>' + r.key + '</td><td><b>' + r.count + '</b></td><td>' + (total ? Math.round((r.count / total) * 1000) / 10 : 0) + '%</td></tr>').join('')
+        : '<tr><td colspan="3" style="text-align:center;color:var(--muted)">مفيش بيانات.</td></tr>';
+      html += '</tbody><tfoot><tr><th>الإجمالي</th><th>' + total + '</th><th>' + (total ? '100%' : '0%') + '</th></tr></tfoot></table></div>';
+      return html;
+    }
+
+    function renderManpower() {
+      const body = document.getElementById('mp-body');
+      if (!body) return;
+      const P = getPolicy();
+      const sel = document.getElementById('mp-branch');
+      if (sel) {
+        const cur = sel.value;
+        const branches = [...new Set((state.employees || []).map(e => e.dept).filter(Boolean))].sort();
+        sel.innerHTML = '<option value="">كل الفروع</option>' + branches.map(b => '<option value="' + b + '">' + b + '</option>').join('');
+        if (cur && branches.indexOf(cur) > -1) sel.value = cur;
+      }
+      const list = mpList();
+      body.innerHTML =
+        '<div class="kpi-grid">' +
+          '<div class="kpi-card"><div class="kpi-title">إجمالي الأعضاء</div><div class="kpi-value">' + list.length + '</div></div>' +
+          '<div class="kpi-card teal"><div class="kpi-title">عدد الفروع</div><div class="kpi-value">' + mpGroups(list, e => e.dept).length + '</div></div>' +
+          '<div class="kpi-card warn"><div class="kpi-title">عدد الوظائف</div><div class="kpi-value">' + mpGroups(list, e => e.role).length + '</div></div>' +
+          '<div class="kpi-card"><div class="kpi-title">مؤمن عليهم</div><div class="kpi-value">' + list.filter(e => insOnOf(e, P)).length + '</div></div>' +
+        '</div>' +
+        mpTableHtml('الفرع / الإدارة', list, e => e.dept) +
+        mpTableHtml('الوظيفة', list, e => e.role) +
+        mpTableHtml('الحالة الوظيفية', list, e => e.status);
+    }
+
+    function printManpower() {
+      const body = document.getElementById('mp-body');
+      if (!body) return;
+      const P = getPolicy();
+      const old = document.getElementById('mp-print-root');
+      if (old) old.remove();
+      const root = document.createElement('div');
+      root.id = 'mp-print-root';
+      const bOpt = document.getElementById('mp-branch');
+      const sOpt = document.getElementById('mp-status');
+      const branchTxt = (bOpt && bOpt.selectedOptions[0]) ? bOpt.selectedOptions[0].textContent : 'كل الفروع';
+      const statusTxt = (sOpt && sOpt.selectedOptions[0]) ? sOpt.selectedOptions[0].textContent : '';
+      root.innerHTML = '<div style="padding:2mm 0">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:3mm;margin-bottom:4mm">' +
+          '<div><div style="font-size:16px;font-weight:800">' + (P.orgName || '') + '</div>' +
+          '<div style="font-size:12px;color:#475569">تقرير المان باور - الأعضاء حسب الفرع والوظيفة</div></div>' +
+          '<div style="font-size:11px;color:#475569;text-align:left">' + new Date().toLocaleDateString('ar-EG') + '<br>' + branchTxt + ' / ' + statusTxt + '</div>' +
+        '</div>' + body.innerHTML + '</div>';
+      document.body.appendChild(root);
+      const st = printPageRule('A4 portrait', '10mm');
+      document.body.classList.add('mp-printing');
+      let closed = false;
+      const done = function () {
+        if (closed) return;
+        closed = true;
+        document.body.classList.remove('mp-printing');
+        const r = document.getElementById('mp-print-root');
+        if (r) r.remove();
+        dropPageRule(st);
+        window.removeEventListener('afterprint', done);
+      };
+      window.addEventListener('afterprint', done);
+      setTimeout(function () { window.print(); }, 40);
+      setTimeout(done, 90000);
+    }
+
+    function mpExportRows() {
+      const list = mpList();
+      const rows = [];
+      [['الفرع / الإدارة', e => e.dept], ['الوظيفة', e => e.role], ['الحالة الوظيفية', e => e.status]].forEach(pair => {
+        mpGroups(list, pair[1]).forEach(r => rows.push([pair[0], r.key, r.count]));
+      });
+      rows.push(['الإجمالي', '', list.length]);
+      return { list: list, rows: rows };
+    }
+
+    function exportManpowerCSV() {
+      const d = mpExportRows();
+      downloadCSV('manpower-' + payrollMonthKey() + '.csv', ['النوع', 'البند', 'العدد'], d.rows);
+      showFeedback('mp-feedback', 'تم تصدير CSV لـ ' + d.list.length + ' عضو.', false);
+    }
+
+    function exportManpowerExcel() {
+      const d = mpExportRows();
+      const head = ['النوع', 'البند', 'العدد'];
+      const htmlTable = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
+        '<head><meta charset="utf-8" /></head><body dir="rtl"><table border="1"><thead><tr>' +
+        head.map(h => '<th style="background:#1e3a8a;color:#fff">' + h + '</th>').join('') + '</tr></thead><tbody>' +
+        d.rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table></body></html>';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + htmlTable], { type: 'application/vnd.ms-excel;charset=utf-8;' }));
+      a.download = 'manpower-' + payrollMonthKey() + '.xls';
+      a.click();
+      showFeedback('mp-feedback', 'تم تصدير Excel لـ ' + d.list.length + ' عضو.', false);
+    }
+
     function insOnOf(e, P) {
       P = P || getPolicy();
       return (e.insOn === undefined || e.insOn === null) ? !!P.insEnabled : !!e.insOn;
@@ -3166,6 +3443,8 @@
       populateEmpSelects();
       if (typeof syncLeaveAccruals === 'function') { try { syncLeaveAccruals(); } catch (err) {} }
       if (typeof renderInsuranceTab === 'function') { try { renderInsuranceTab(); } catch (err) {} }
+      if (typeof renderManpower === 'function') { try { renderManpower(); } catch (err) {} }
+      if (typeof renderEmpCardPreview === 'function') { try { renderEmpCardPreview(); } catch (err) {} }
       if (typeof wireEmpLeaveBox === 'function') wireEmpLeaveBox();
 
       const currUser = state.users.find(u => u.username === state.activeUsername) || state.users[0] || { username: 'admin', role: 'مدير نظام' };
@@ -5466,6 +5745,24 @@
       });
       document.getElementById('ins-search')?.addEventListener('input', renderInsuranceTab);
       document.getElementById('ins-filter')?.addEventListener('change', renderInsuranceTab);
+      document.getElementById('mp-branch')?.addEventListener('change', renderManpower);
+      document.getElementById('mp-status')?.addEventListener('change', renderManpower);
+      document.getElementById('mp-search')?.addEventListener('input', renderManpower);
+      document.getElementById('mp-print')?.addEventListener('click', printManpower);
+      document.getElementById('mp-excel')?.addEventListener('click', exportManpowerExcel);
+      document.getElementById('mp-csv')?.addEventListener('click', exportManpowerCSV);
+      document.getElementById('ec-emp-select')?.addEventListener('change', renderEmpCardPreview);
+      document.getElementById('ec-print')?.addEventListener('click', function () {
+        const sel = document.getElementById('ec-emp-select');
+        if (!sel || !sel.value) { showFeedback('ec-feedback', 'مفيش أعضاء لسه.', true); return; }
+        printEmployeeCards([String(sel.value)]);
+      });
+      document.getElementById('ec-print-all')?.addEventListener('click', function () { printEmployeeCards(null); });
+      document.getElementById('emp-card-btn')?.addEventListener('click', function () {
+        const id = document.getElementById('edit-id')?.value;
+        if (!id) { showFeedback('emp-feedback', 'احفظ العضو أو افتح عضو محفوظ الأول، وبعدها اطبع بطاقته.', true); return; }
+        printEmployeeCards([String(id)]);
+      });
       document.getElementById('btn-clear-leave-search')?.addEventListener('click', () => {
         const el = document.getElementById('leave-search');
         if (el) { el.value = ''; renderLeaveModule(); }
