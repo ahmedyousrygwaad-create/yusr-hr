@@ -350,6 +350,7 @@
 .emp-store{margin-top:10px;font-size:12px;color:#334155}
 .emp-store-bar{display:block;height:6px;background:#e2e8f0;border-radius:99px;margin-top:4px;overflow:hidden}
 .emp-store-bar i{display:block;height:100%;background:#0f766e}
+.emp-fields input[readonly]{background:#f1f5f9;font-weight:700;color:#0f766e}
 .emp-money{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px}
 .emp-money label{color:#065f46;font-weight:700}
 .emp-money input{background:#fff;font-weight:700;color:#065f46}
@@ -552,6 +553,7 @@
                 <div class="form-group"><label>النوع</label><select id="emp-gender"><option value="">—</option><option>ذكر</option><option>أنثى</option></select></div>
                 <div class="form-group"><label>الديانة</label><select id="emp-religion"><option value="">—</option><option>مسلم</option><option>مسيحى</option></select></div>
                 <div class="form-group"><label>تاريخ الميلاد</label><input type="date" id="emp-birth" /></div>
+                <div class="form-group"><label>السن (بيتحسب أوتوماتيك)</label><input type="text" id="emp-age" readonly tabindex="-1" placeholder="—" /></div>
                 <div class="form-group"><label>الحالة الاجتماعية</label><select id="emp-marital"><option value="">—</option><option>أعزب</option><option>متزوج</option><option>مطلق</option><option>أرمل</option></select></div>
                 <div class="form-group"><label>الموقف من التجنيد</label><select id="emp-military"><option value="">—</option><option>أدى الخدمة</option><option>معافى</option><option>مؤجل</option><option>لم يستدع</option><option>غير مطلوب</option></select></div>
                 <div class="form-group"><label>رقم المحمول</label><input type="text" id="emp-phone" placeholder="01xxxxxxxxx" /></div>
@@ -659,8 +661,6 @@
             <button type="button" class="btn btn-primary" id="emp-print-btn">طباعة ملف الموظف</button>
             <button type="button" class="btn btn-outline" id="emp-cancel-btn">إلغاء / تفريغ الحقول</button>
           </div>
-                    <button type="submit" class="btn btn-teal">حفظ بيانات العضو</button>
-          <button type="button" class="btn btn-outline" id="emp-cancel-btn">إلغاء / تفريغ الحقول</button>
         </form>
       </div>
 
@@ -675,6 +675,7 @@
               <tr>
                 <th>الكود</th>
                 <th>الاسم</th>
+                <th>السن</th>
                 <th>الهاتف</th>
                 <th>الإدارة</th>
                 <th>الأساسي</th>
@@ -2469,6 +2470,7 @@
         <tr>
           <td><strong>${e.code}</strong></td>
           <td>${e.name}${e.nid ? '<div style="font-size:11px;color:var(--muted)">قومي: ' + e.nid + '</div>' : ''}</td>
+          <td><strong>${(typeof empAge === 'function' ? empAge(e.birth) : '') || '—'}</strong></td>
           <td>${e.phone}</td>
           <td>${e.dept}</td>
           <td><input type="number" min="0" value="${e.basic}" class="inline-input" style="width:76px" onchange="updEmp(${e.id},'basic',this.value)"></td>
@@ -7545,6 +7547,34 @@
     }
     e.value = String(val);
   }
+  window.empAge = function (birth) {
+    var b = String(birth || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return '';
+    var p = b.split('-'), by = Number(p[0]), bm = Number(p[1]), bd = Number(p[2]);
+    var now = new Date();
+    var age = now.getFullYear() - by;
+    if (now.getMonth() + 1 < bm || (now.getMonth() + 1 === bm && now.getDate() < bd)) age--;
+    if (age < 0 || age > 120) return '';
+    return age;
+  };
+  function birthFromNid(nid) {
+    var d = String(nid || '').replace(/\D/g, '');
+    if (d.length !== 14) return '';
+    var c = d.charAt(0);
+    var yy = Number(d.substr(1, 2)), mm = Number(d.substr(3, 2)), dd = Number(d.substr(5, 2));
+    var yyyy = c === '2' ? 1900 + yy : (c === '3' ? 2000 + yy : 0);
+    if (!yyyy || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+    var dt = new Date(yyyy, mm - 1, dd);
+    if (dt.getMonth() + 1 !== mm || dt.getDate() !== dd) return '';
+    return yyyy + '-' + (mm < 10 ? '0' + mm : mm) + '-' + (dd < 10 ? '0' + dd : dd);
+  }
+  function updateAge() {
+    var box = document.getElementById('emp-age');
+    if (!box) return;
+    var a = window.empAge(getv('birth'));
+    box.value = (a === '' ? '—' : String(a));
+  }
+
   function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(2) + ' ميجا' : Math.round(n / 1024) + ' كيلو'; }
   function storeSize() { return (localStorage.getItem('yusr_hr_v10') || '').length; }
 
@@ -7658,13 +7688,14 @@
       });
     }
     DOCS.forEach(function (d) { var i = document.getElementById('emp-doc-' + d[0]); if (i) i.value = ''; });
-    if (!e) { renderDocs(); return; }
+    if (!e) { renderDocs(); updateAge(); return; }
     TEXT.forEach(function (k) { setv(k, e[k]); });
     setv('ins-basic', e.insBasic || 0);
     setv('ins-var', e.insVar || 0);
     var a = el('active');
     if (a) a.checked = (e.active === undefined || e.active === null) ? (e.status !== 'غير نشط') : !!e.active;
     renderDocs();
+    updateAge();
   };
 
   function currentRecord() {
@@ -7690,7 +7721,7 @@
     ['بيانات الوظيفة', [['رقم الموظف', 'code'], ['الاسم', 'name'], ['الادارة - الفرع', 'dept'], ['الوظيفة', 'role'],
                         ['تاريخ التعيين', 'hireDate'], ['حالة العمل', 'active'], ['تاريخ ترك العمل', 'leaveDate'], ['سبب ترك العمل', 'leaveReason']]],
     ['البيانات الشخصية', [['المحافظة', 'gov'], ['الحي السكنى', 'district'], ['العنوان', 'address'], ['المؤهل الدراسى', 'qual'],
-                          ['النوع', 'gender'], ['الديانة', 'religion'], ['تاريخ الميلاد', 'birth'], ['الحالة الاجتماعية', 'marital'],
+                          ['النوع', 'gender'], ['الديانة', 'religion'], ['تاريخ الميلاد', 'birth'], ['السن', '__age'], ['الحالة الاجتماعية', 'marital'],
                           ['الموقف من التجنيد', 'military'], ['رقم المحمول', 'phone'], ['رقم البطاقة', 'nid']]],
     ['التأمينات', [['الحالة التأمينية', 'insStatus'], ['الرقم التأمينى', 'insNo'], ['مكتب التأمينات', 'insOffice'],
                    ['تاريخ بدء التأمين', 'insStart'], ['تاريخ نهاية التأمين', 'insEnd'], ['اساسي', 'insBasic'], ['متغير التأمينات', 'insVar']]],
@@ -7747,6 +7778,7 @@
           if (!f) { h += '<td class="lbl"></td><td></td>'; return; }
           var v = d[f[1]];
           if (f[1] === 'active') v = (d.active === false || d.status === 'غير نشط') ? 'لا (ترك العمل)' : 'على رأس العمل';
+          if (f[1] === '__age') { var ag = window.empAge(d.birth); v = (ag === '' ? '—' : ag + ' سنة'); }
           h += '<td class="lbl">' + f[0] + '</td><td>' + fmt(v) + '</td>';
         });
         h += '</tr>';
@@ -7788,6 +7820,16 @@
   };
 
   function wire() {
+    var be = document.getElementById('emp-birth');
+    if (be) be.addEventListener('change', updateAge);
+    var ne = document.getElementById('emp-nid');
+    if (ne) ne.addEventListener('change', function () {
+      if (getv('birth')) { updateAge(); return; }
+      var b = birthFromNid(getv('nid'));
+      if (b) { setv('birth', b); updateAge(); showFeedback('emp-feedback', 'اتقرأ تاريخ الميلاد من الرقم القومي: ' + b, false); }
+    });
+    var cb = document.getElementById('emp-cancel-btn');
+    if (cb) cb.addEventListener('click', function () { setTimeout(function () { empFill(null); }, 0); });
     Array.prototype.forEach.call(document.querySelectorAll('.emp-doc-input'), function (inp) {
       inp.addEventListener('change', function () {
         var k = inp.getAttribute('data-doc');
@@ -7848,6 +7890,7 @@
     var pb = document.getElementById('emp-print-btn');
     if (pb) pb.addEventListener('click', function () { printEmpFile(); });
     renderDocs();
+    updateAge();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
