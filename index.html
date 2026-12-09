@@ -744,12 +744,12 @@
           </div>
         </div>
         <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">
-          الأعمدة المدعومة في الشيت الخارجي: <strong>الكود</strong> (أو الاسم)، <strong>التاريخ/الوقت</strong>، <strong>الحالة/الحركة</strong> (حضور / انصراف / غياب / إجازة)، <strong>أيام الحضور</strong>، <strong>أيام الغياب</strong>، <strong>ساعات الإضافي</strong>، <strong>الحوافز</strong>، <strong>الموقع</strong>، <strong>أيام الجزاء</strong>. الملف لازم يكون UTF-8 عشان العربي يظهر صح. وكمان بيقبل ملفات إكسيل (.xlsx) زي ما هي، ويقرا عمودي وقت الحضور ووقت الانصراف لو موجودين، وبيديك معاينة قبل التنفيذ.
+          الأعمدة المدعومة في الشيت الخارجي: <strong>الكود</strong> (أو الاسم)، <strong>التاريخ/الوقت</strong>، <strong>الحالة/الحركة</strong> (حضور / انصراف / غياب / إجازة)، <strong>أيام الحضور</strong>، <strong>أيام الغياب</strong>، <strong>ساعات الإضافي</strong>، <strong>الحوافز</strong>، <strong>الموقع</strong>، <strong>أيام الجزاء</strong>. الملف لازم يكون UTF-8 عشان العربي يظهر صح. وكمان بيقبل ملفات إكسيل الجديدة (.xlsx) والقديمة (.xls) زي ما هي، ويقرا عمودي وقت الحضور ووقت الانصراف لو موجودين، وبيديك معاينة قبل التنفيذ.
         </p>
         <div class="form-grid" style="align-items:end">
           <div class="form-group">
             <label>اختر ملف شيت البصمة من الجهاز</label>
-            <input type="file" id="att-sheet-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" />
+            <input type="file" id="att-sheet-file" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv" />
           </div>
           <div class="form-group">
             <label>طريقة مطابقة الموظف</label>
@@ -764,6 +764,28 @@
           </div>
         </div>
         <div id="att-sheet-preview"></div>
+      </div>
+
+      <!-- Employee punch search: in / out / hours from imported punches -->
+      <div class="card">
+        <div class="card-header">
+          <h3>بحث موظف — حضوره وانصرافه وساعاته</h3>
+          <div class="actions">
+            <span style="font-size:12px;color:var(--muted)">بالاسم أو الكود، من البصمات اللي اتستوردت</span>
+          </div>
+        </div>
+        <div class="form-grid" style="align-items:end">
+          <div class="form-group">
+            <label>اسم الموظف أو كوده</label>
+            <input type="text" id="punch-q" placeholder="مثال: محمود أو 1001" />
+          </div>
+          <div class="form-group">
+            <label>الشهر</label>
+            <select id="punch-month"></select>
+          </div>
+        </div>
+        <div id="punch-results" style="margin:4px 0 8px"></div>
+        <div id="punch-detail"></div>
       </div>
 
       <!-- Live Search by Name or Code + Attendance & Payroll Tracking Table -->
@@ -5116,30 +5138,30 @@
   function readFile(file) {
     var name = (file.name || '').toLowerCase();
     var reader = new FileReader();
-    if (/\.xls$/.test(name) && !/\.xlsx$/.test(name)) {
-      fb('الملف ده بصيغة .xls القديمة، والبرنامج مش بيقراها. افتحه في إكسل واعمله «حفظ باسم» بصيغة .xlsx أو CSV، وبعدها ارفعه تاني.', true);
-      return;
-    }
-    if (/\.xlsx$/.test(name) || /\.xlsm$/.test(name)) {
+    var isOldXls = /\.xls$/.test(name) && !/\.xlsx$/.test(name);
+    if (/\.xlsx$/.test(name) || /\.xlsm$/.test(name) || isOldXls) {
       reader.onload = function (e) {
+        var ole = false;
         try {
           var u8 = new Uint8Array(e.target.result);
-          if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
-            fb('الملف ده في الحقيقة .xls قديم (اتسمى .xlsx). افتحه في إكسل واحفظه بصيغة .xlsx أو CSV.', true);
-            return;
+          ole = (typeof window.__isOle2 === 'function') && window.__isOle2(u8);
+          if (ole) {
+            if (typeof window.__xlsSheets !== 'function') throw new Error('قارئ ملفات .xls القديمة مش متحمّل في النسخة دي.');
+            IMP.sheets = window.__xlsSheets(u8);
+          } else {
+            IMP.sheets = xlsxSheets(u8);
           }
-          IMP.sheets = xlsxSheets(u8);
           IMP.fileName = file.name;
-          if (!IMP.sheets.length) { fb('مفيش ورقات في الملف.', true); return; }
+          if (!IMP.sheets || !IMP.sheets.length) { fb('مفيش ورقات في الملف.', true); return; }
           fillSheetSelect();
           autoPickSheet();
           onSheetChange();
           var picked = IMP.sheets[IMP.sheetIdx] ? IMP.sheets[IMP.sheetIdx].name : '';
-          fb('اتقرأ الملف: ' + file.name + ' (' + IMP.sheets.length + ' ورقة)' +
+          fb('اتقرأ الملف: ' + file.name + (ole ? ' (Excel قديم .xls)' : '') + ' (' + IMP.sheets.length + ' ورقة)' +
             (IMP.sheets.length > 1 ? ' — بقرا ورقة «' + picked + '»' : ''), false);
         } catch (err) {
-          fb('مش عرفت أقرأ الملف: ' + (err && err.message ? err.message : err) +
-            ' — لو الملف .xls قديم، احفظه .xlsx أو CSV.', true);
+          var msg = err && err.message ? err.message : String(err);
+          fb((ole ? 'مش عرفت أقرا ملف .xls القديم: ' : 'مش عرفت أقرأ الملف: ') + msg, true);
         }
       };
       reader.readAsArrayBuffer(file);
@@ -5966,18 +5988,25 @@
 
   function readAnySheet(file, cb) {
     var name = String(file.name || '').toLowerCase();
-    if (/\.(xlsx|xlsm)$/.test(name)) {
-      if (typeof window.__xlsxSheets !== 'function') { cb(null, 'قارئ ملفات الإكسيل مش متاح في النسخة دي، حوّل الشيت CSV وجرّب تاني.'); return; }
+    if (/\.(xlsx|xlsm|xls)$/.test(name)) {
       var fr = new FileReader();
       fr.onload = function (e) {
-        try { cb(window.__xlsxSheets(new Uint8Array(e.target.result)), null); }
-        catch (ex) { cb(null, 'الملف مش مقروء كإكسيل (' + (ex && ex.message ? ex.message : ex) + ').'); }
+        try {
+          var u8 = new Uint8Array(e.target.result);
+          var ole = (typeof window.__isOle2 === 'function') && window.__isOle2(u8);
+          if (ole) {
+            if (typeof window.__xlsSheets !== 'function') { cb(null, 'قارئ ملفات .xls القديمة مش متاح في النسخة دي.'); return; }
+            cb(window.__xlsSheets(u8), null);
+          } else {
+            if (typeof window.__xlsxSheets !== 'function') { cb(null, 'قارئ ملفات الإكسيل مش متاح في النسخة دي، حوّل الشيت CSV وجرّب تاني.'); return; }
+            cb(window.__xlsxSheets(u8), null);
+          }
+        } catch (ex) { cb(null, 'الملف مش مقروء (' + (ex && ex.message ? ex.message : ex) + ').'); }
       };
       fr.onerror = function () { cb(null, 'مش قادر أقرا الملف من الجهاز.'); };
       fr.readAsArrayBuffer(file);
       return;
     }
-    if (/\.(xls)$/.test(name)) { cb(null, 'صيغة .xls القديمة مش مدعومة. افتح الشيت في إكسيل واعمله Save As → .xlsx أو CSV.'); return; }
     var tr = new FileReader();
     tr.onload = function (e) { cb([{ name: file.name, rows: csvRows(e.target.result) }], null); };
     tr.onerror = function () { cb(null, 'مش قادر أقرا الملف من الجهاز.'); };
@@ -6033,9 +6062,18 @@
 
   /* ---------- مطابقة أعمدة عن طريق الأسماء ---------- */
   function findCol(headerNorm, aliases, skip) {
-    for (var a = 0; a < aliases.length; a++) {
+    var a, i;
+    for (a = 0; a < aliases.length; a++) {
+      for (i = 0; i < headerNorm.length; i++) {
+        if (!headerNorm[i] || headerNorm[i] !== aliases[a]) continue;
+        if (skip && skip(headerNorm[i], i)) continue;
+        return i;
+      }
+    }
+    for (a = 0; a < aliases.length; a++) {
       var al = aliases[a];
-      for (var i = 0; i < headerNorm.length; i++) {
+      if (al.length < 3) continue;
+      for (i = 0; i < headerNorm.length; i++) {
         var h = headerNorm[i];
         if (!h || h.indexOf(al) === -1) continue;
         if (skip && skip(h, i)) continue;
@@ -6047,21 +6085,22 @@
   var NOT_TIME = function (h) { return h.indexOf('ايام') !== -1 || h.indexOf('عدد') !== -1 || h.indexOf('ساعات') !== -1 || h.indexOf('days') !== -1; };
 
   var A = {
-    code: ['كودالموظف', 'كودالعامل', 'كودالموظف', 'كود', 'الكود', 'رقمالموظف', 'رقمالمستخدم', 'empcode', 'employeeid', 'userid', 'userid', 'acno', 'acno', 'id', 'no', 'number', 'رقم'],
-    name: ['اسم الموظف', 'اسمالموظف', 'الاسم', 'اسم', 'employee', 'empname', 'name'],
+    code: ['كودالموظف', 'كودالعامل', 'كود', 'الكود', 'رقمالموظف', 'رقمالبصمه', 'كودالبصمه', 'empcode', 'employeeid', 'userid', 'acno', 'no', 'number', 'id', 'رقم'],
+    name: ['اسمالموظف', 'الاسم', 'اسم', 'employee', 'empname', 'name'],
+    dept: ['الاداره', 'القسم', 'الفرع', 'department', 'dept'],
     date: ['تاريخ', 'التاريخ', 'يوم', 'date', 'day'],
-    time: ['وقت', 'الوقت', 'ساعه', 'ساعة', 'time', 'clock'],
-    datetime: ['تاريخالوقت', 'التاريخوالوقت', 'datetime', 'punchtime', 'punch', 'timestamp'],
-    type: ['نوعالحركه', 'نوعالحركة', 'الحاله', 'الحالة', 'الحركه', 'الحركة', 'حضوروانصراف', 'نوع', 'type', 'status', 'inout', 'state', 'mode'],
+    time: ['وقت', 'الوقت', 'ساعه', 'time', 'clock'],
+    datetime: ['تاريخالوقت', 'التاريخوالوقت', 'datetime', 'dateandtime', 'punchtime', 'punch', 'timestamp'],
+    type: ['نوعالحركه', 'الحاله', 'الحركه', 'حضوروانصراف', 'نوع', 'type', 'status', 'inout', 'state', 'mode'],
     inT: ['وقتالحضور', 'الحضور', 'حضور', 'دخول', 'checkin', 'clockin', 'timein', 'in'],
     outT: ['وقتالانصراف', 'الانصراف', 'انصراف', 'خروج', 'checkout', 'clockout', 'timeout', 'out'],
-    loc: ['الموقع', 'موقع', 'الفرع', 'فرع', 'الجهاز', 'جهاز', 'location', 'branch', 'device', 'terminal'],
-    present: ['ايامالحضور', 'ايامحضور', 'حضورايام', 'presentdays', 'present', 'workeddays'],
-    absent: ['ايامالغياب', 'ايامغياب', 'الغياب', 'غياب', 'absentdays', 'absent'],
-    ot: ['ساعاتالاضافي', 'الاضافي', 'اضافي', 'اوفرتايم', 'overtime', 'othours'],
+    loc: ['الموقع', 'موقع', 'الفرع', 'الجهاز', 'location', 'branch', 'device', 'terminal'],
+    present: ['ايامالحضور', 'ايامحضور', 'presentdays', 'present', 'workeddays'],
+    absent: ['ايامالغياب', 'ايامغياب', 'الغياب', 'absentdays', 'absent'],
+    ot: ['ساعاتالاضافي', 'الاضافي', 'اوفرتايم', 'overtime', 'othours'],
     bonus: ['الحوافز', 'حوافز', 'حافز', 'bonus', 'incentive'],
-    pen: ['ايامالجزاء', 'الجزاء', 'جزاء', 'جزاءات', 'penalty', 'penaltydays'],
-    note: ['ملاحظات', 'ملاحظة', 'note', 'notes', 'remark']
+    pen: ['ايامالجزاء', 'الجزاء', 'جزاءات', 'penaltydays', 'penalty'],
+    note: ['ملاحظات', 'ملاحظه', 'note', 'notes', 'remark']
   };
 
   function mapHeader(row) {
@@ -6069,7 +6108,7 @@
     return {
       code: findCol(hn, A.code), name: findCol(hn, A.name), date: findCol(hn, A.date),
       time: findCol(hn, A.time), datetime: findCol(hn, A.datetime), type: findCol(hn, A.type),
-      inT: findCol(hn, A.inT, NOT_TIME), outT: findCol(hn, A.outT, NOT_TIME), loc: findCol(hn, A.loc),
+      dept: findCol(hn, A.dept), inT: findCol(hn, A.inT, NOT_TIME), outT: findCol(hn, A.outT, NOT_TIME), loc: findCol(hn, A.loc),
       present: findCol(hn, A.present), absent: findCol(hn, A.absent), ot: findCol(hn, A.ot),
       bonus: findCol(hn, A.bonus), pen: findCol(hn, A.pen), note: findCol(hn, A.note)
     };
@@ -6117,59 +6156,102 @@
   }
 
   /* ---------- بناء خطة الاستيراد ---------- */
+  function dtSec(v) {
+    var s = dt(v);
+    if (!s) return '';
+    var m = String(v).trim();
+    if (/^\d{5}\.\d+$/.test(m)) {
+      var p = serialParts(Number(m));
+      var secs = Math.round((Number(m) - Math.floor(Number(m))) * 86400);
+      var hh = Math.floor(secs / 3600) % 24, mm = Math.floor((secs % 3600) / 60), ss = secs % 60;
+      return p.y + '-' + pad2(p.m) + '-' + pad2(p.d) + ' ' + pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss);
+    }
+    var t = String(v).match(/[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (t) return s.slice(0, 10) + ' ' + pad2(t[1]) + ':' + pad2(t[2]) + ':' + pad2(t[3] || 0);
+    return s;
+  }
+
   function planAttendance(sheets, mode) {
     var sh = pickSheet(sheets);
     if (!sh) return { error: 'الشيت فاضي.' };
     var rows = sh.rows;
     var hi = headerRowIndex(rows);
     var cols = mapHeader(rows[hi] || []);
-    if (cols.code < 0 && cols.name < 0) return { error: 'مش لاقي عمود كود أو اسم في الشيت (الدور ' + (hi + 1) + ').' };
-    var hasPunch = (cols.date >= 0 && (cols.time >= 0 || cols.datetime >= 0)) || cols.inT >= 0 || cols.outT >= 0;
+    if (cols.code < 0 && cols.name < 0) {
+      return { error: 'مش لاقي عمود كود أو اسم في ورقة «' + sh.name + '» (صف العناوين اللي جربته: ' + (hi + 1) + ').' };
+    }
+
+    var hasType = cols.type >= 0;
+    var hasPair = cols.inT >= 0 || cols.outT >= 0;
+    var hasStamp = cols.datetime >= 0 || (cols.date >= 0 && cols.time >= 0);
+    var punchLog = hasStamp && !hasType && !hasPair;
     var hasSummary = cols.present >= 0 || cols.absent >= 0 || cols.ot >= 0 || cols.bonus >= 0 || cols.pen >= 0;
 
-    var logs = [], days = [], unmatched = [], dup = 0, empty = 0;
+    var logs = [], days = [], punches = [], unmatched = [], unmatchedCodes = {};
+    var dup = 0, empty = 0, invalid = 0, singleDays = 0, oddDays = 0, matchedRows = 0, punchesRead = 0, empDays = 0;
     var cap = (typeof getWorkDaysPerMonth === 'function') ? getWorkDaysPerMonth() : 26;
     var seen = {};
     (state.attendanceLogs || []).forEach(function (a) { seen[norm(a.empCode) + '|' + norm(a.time) + '|' + norm(a.type)] = 1; });
 
     for (var r = hi + 1; r < rows.length; r++) {
       var row = rows[r] || [];
-      var code = cols.code >= 0 ? row[cols.code] : '';
-      var name = cols.name >= 0 ? row[cols.name] : '';
-      if (!String(code || '').trim() && !String(name || '').trim()) { empty++; continue; }
-      var emp = matchEmp(code, name, mode);
-      if (!emp) { unmatched.push(String(code || name || '') + ' (سطر ' + (r + 1) + ')'); continue; }
+      var code = cols.code >= 0 ? String(row[cols.code] == null ? '' : row[cols.code]).trim() : '';
+      var name = cols.name >= 0 ? String(row[cols.name] == null ? '' : row[cols.name]).trim() : '';
+      if (!code && !name) { empty++; continue; }
+      // لو عمود الاسم فيه رقم ومالوش كود، الرقم ده هو الكود
+      if (!code && name && /^\d{3,}$/.test(name)) code = name;
+
       var loc = cols.loc >= 0 ? String(row[cols.loc] || '').trim() : '';
+      if (!loc && cols.dept >= 0) loc = String(row[cols.dept] || '').trim();
       if (!loc) loc = 'شيت بصمة خارجي';
+
+      var tsPre = '';
+      if (punchLog) {
+        var raw = cols.datetime >= 0 ? row[cols.datetime] : '';
+        tsPre = (raw !== '' && raw != null) ? dtSec(raw) : '';
+        if (!tsPre && cols.date >= 0 && cols.time >= 0) {
+          var dcell = row[cols.date];
+          if (dcell != null && String(dcell).trim().length > 2) tsPre = dtSec(combine(dcell, row[cols.time]));
+        }
+        if (tsPre) punchesRead++; else invalid++;
+      }
+
+      var emp = matchEmp(code, name, mode);
+      if (!emp) {
+        var key = code || name;
+        unmatchedCodes[key] = (unmatchedCodes[key] || 0) + 1;
+        if (unmatched.length < 300) unmatched.push(key + ' (سطر ' + (r + 1) + ')');
+        continue;
+      }
+      matchedRows++;
+
+      if (punchLog) {
+        if (tsPre) punches.push({ emp: emp, ts: tsPre, loc: loc });
+        continue;
+      }
+
       var added = 0;
+      var push = function (when, type) {
+        if (!when) return;
+        var k = norm(emp.code) + '|' + norm(when) + '|' + norm(type);
+        if (seen[k]) { dup++; return; }
+        seen[k] = 1;
+        logs.push({ emp: emp, when: when, type: type, loc: loc });
+        added++;
+      };
 
-      if (hasPunch) {
-        var baseDate = cols.date >= 0 ? dt(row[cols.date]) : '';
-        var single = cols.datetime >= 0 ? dt(row[cols.datetime]) : '';
-        var tType = cols.type >= 0 ? typeOf(row[cols.type]) : '';
-
-        var push = function (when, type) {
-          if (!when) return;
-          var key = norm(emp.code) + '|' + norm(when) + '|' + norm(type);
-          if (seen[key]) { dup++; return; }
-          seen[key] = 1;
-          logs.push({ emp: emp, when: when, type: type, loc: loc });
-          added++;
-        };
-
-        if (single) {
-          push(single, tType || 'حضور بالبصمة');
-        } else if (cols.inT >= 0 || cols.outT >= 0) {
-          var tin = cols.inT >= 0 ? combine(row[cols.date], row[cols.inT]) : '';
-          var tout = cols.outT >= 0 ? combine(row[cols.date], row[cols.outT]) : '';
-          push(tin, 'حضور بالبصمة');
-          push(tout, 'انصراف بالبصمة');
-        } else {
-          push(combine(row[cols.date], row[cols.time]), tType || 'حضور بالبصمة');
-        }
-        if (!added && tType === 'يوم غياب' && !hasSummary) {
-          emp.absent = Math.min(cap, Number(emp.absent || 0) + 1);
-        }
+      if (hasPair) {
+        var baseDate = cols.date >= 0 ? row[cols.date] : '';
+        push(combine(baseDate, row[cols.inT]), 'حضور بالبصمة');
+        push(combine(baseDate, row[cols.outT]), 'انصراف بالبصمة');
+      } else if (hasStamp) {
+        var one = cols.datetime >= 0 ? dtSec(row[cols.datetime]) : '';
+        var tType = hasType ? typeOf(row[cols.type]) : '';
+        push(one || combine(row[cols.date], row[cols.time]), tType || 'حضور بالبصمة');
+      } else if (hasType) {
+        var ty = typeOf(row[cols.type]);
+        var when = cols.date >= 0 ? dtSec(combine(row[cols.date], row[cols.time])) : '';
+        if (ty && when) push(when, ty);
       }
 
       if (hasSummary) {
@@ -6183,14 +6265,47 @@
       }
     }
 
+    /* بصمات خام: نجمعهم يوم بيوم لكل عضو، أول بصمة حضور وآخر بصمة انصراف */
+    if (punchLog && punches.length) {
+      var byDay = {}, order = [];
+      punches.forEach(function (p) {
+        var day = p.ts.slice(0, 10), k = p.emp.code + '|' + day;
+        if (!byDay[k]) { byDay[k] = { emp: p.emp, loc: p.loc, times: [] }; order.push(k); }
+        byDay[k].times.push(p.ts);
+      });
+      empDays = order.length;
+      order.forEach(function (k) {
+        var g = byDay[k];
+        var uniq = g.times.slice().sort().filter(function (t, i, a) { return i === 0 || a[i - 1] !== t; });
+        var put = function (ts, type) {
+          var key = norm(g.emp.code) + '|' + norm(ts) + '|' + norm(type);
+          if (seen[key]) { dup++; return; }
+          seen[key] = 1;
+          logs.push({ emp: g.emp, when: ts, type: type, loc: g.loc });
+        };
+        if (uniq.length === 1) { singleDays++; put(uniq[0], 'حضور بالبصمة'); }
+        else {
+          if (uniq.length % 2 === 1) oddDays++;
+          put(uniq[0], 'حضور بالبصمة');
+          put(uniq[uniq.length - 1], 'انصراف بالبصمة');
+        }
+      });
+    }
+
+    var unCodes = Object.keys(unmatchedCodes).map(function (c) { return { code: c, count: unmatchedCodes[c] }; })
+      .sort(function (a, b) { return b.count - a.count; });
+
     return {
-      sheet: sh.name, headerRow: hi + 1, cols: cols, hasPunch: hasPunch, hasSummary: hasSummary,
-      logs: logs, days: days, unmatched: unmatched, dup: dup, empty: empty, totalRows: Math.max(0, rows.length - hi - 1)
+      sheet: sh.name, headerRow: hi + 1, cols: cols, hasPunch: hasStamp || hasPair || hasType, hasSummary: hasSummary,
+      punchLog: punchLog, punches: punches.length, punchesRead: punchesRead, matchedRows: matchedRows, empDays: empDays,
+      logs: logs, days: days, unmatched: unmatched, unmatchedCodes: unCodes,
+      dup: dup, empty: empty, invalid: invalid, singleDays: singleDays, oddDays: oddDays,
+      totalRows: Math.max(0, rows.length - hi - 1)
     };
   }
 
   function colNames(cols) {
-    var map = { code: 'الكود', name: 'الاسم', date: 'التاريخ', time: 'الوقت', datetime: 'التاريخ والوقت', type: 'الحالة/الحركة', inT: 'وقت الحضور', outT: 'وقت الانصراف', loc: 'الموقع/الجهاز', present: 'أيام الحضور', absent: 'أيام الغياب', ot: 'ساعات الإضافي', bonus: 'الحوافز', pen: 'أيام الجزاء', note: 'ملاحظات' };
+    var map = { code: 'الكود', name: 'الاسم', dept: 'الإدارة/القسم', date: 'التاريخ', time: 'الوقت', datetime: 'التاريخ والوقت', type: 'الحالة/الحركة', inT: 'وقت الحضور', outT: 'وقت الانصراف', loc: 'الموقع/الجهاز', present: 'أيام الحضور', absent: 'أيام الغياب', ot: 'ساعات الإضافي', bonus: 'الحوافز', pen: 'أيام الجزاء', note: 'ملاحظات' };
     var out = [];
     Object.keys(cols).forEach(function (k) { if (cols[k] >= 0 && map[k]) out.push(map[k]); });
     return out;
@@ -6202,29 +6317,49 @@
   function renderAttPreview(plan) {
     var box = $('att-sheet-preview');
     if (!box) return;
-    if (plan.error) { box.innerHTML = '<div class="feedback-banner" style="display:block;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c">' + plan.error + '</div>'; return; }
-    var rowsHtml = plan.logs.slice(0, 6).map(function (l) {
+    if (plan.error) {
+      box.innerHTML = '<div class="feedback-banner" style="display:block;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c">' + plan.error + '</div>';
+      return;
+    }
+    var warn = [];
+    if (plan.punchLog) warn.push('بصمات مقروءة: ' + plan.punchesRead + ' • متطابقة: ' + plan.punches + ' • أيام حضور: ' + plan.empDays);
+    if (plan.dup) warn.push(plan.dup + ' حركة مكررة (اتخطت)');
+    if (plan.invalid) warn.push(plan.invalid + ' صف من غير تاريخ أو وقت');
+    if (plan.empty) warn.push(plan.empty + ' صف فاضي');
+    if (plan.singleDays) warn.push(plan.singleDays + ' يوم ببصمة واحدة');
+    if (plan.oddDays) warn.push(plan.oddDays + ' يوم بعدد بصمات فردي');
+
+    var rowsHtml = plan.logs.slice(0, 8).map(function (l) {
       return '<tr><td>' + l.emp.code + '</td><td>' + l.emp.name + '</td><td>' + l.when + '</td><td>' + l.type + '</td></tr>';
     }).join('');
     if (!rowsHtml) {
-      rowsHtml = plan.days.slice(0, 6).map(function (d) {
+      rowsHtml = plan.days.slice(0, 8).map(function (d) {
         return '<tr><td>' + d.emp.code + '</td><td>' + d.emp.name + '</td><td>حضور: ' + (d.present === null ? '-' : d.present) + '</td><td>غياب: ' + (d.absent === null ? '-' : d.absent) + '</td></tr>';
       }).join('');
     }
-    var warn = [];
-    if (plan.unmatched.length) warn.push(plan.unmatched.length + ' صف مش متطابق');
-    if (plan.dup) warn.push(plan.dup + ' حركة مكررة (مش هتتسجل تاني)');
-    if (plan.empty) warn.push(plan.empty + ' صف فاضي');
+
+    var noEmp = (state.employees || []).length === 0;
+    var unHtml = '';
+    if (plan.unmatchedCodes && plan.unmatchedCodes.length) {
+      var shown = plan.unmatchedCodes.slice(0, 40).map(function (u) { return u.code + ' (' + u.count + ')'; });
+      unHtml = '<div style="font-size:12px;color:#b45309;margin:8px 0;line-height:1.9">' +
+        '<strong>' + plan.unmatchedCodes.length + ' كود مش موجود في قائمة الأعضاء</strong>' +
+        (noEmp ? ' — مفيش أعضاء في البرنامج لسه: ضيف الأعضاء أو استورد شيت الأعضاء الأول، وبعدها البصمات هتتطابق لوحدها.' : '') +
+        '<br>' + shown.join(' ، ') +
+        (plan.unmatchedCodes.length > 40 ? ' … و ' + (plan.unmatchedCodes.length - 40) + ' كود تاني' : '') +
+        '</div>';
+    }
+
     box.innerHTML =
       '<div class="feedback-banner" style="display:block;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a">' +
         'الشيت: <strong>' + plan.sheet + '</strong> • صف العناوين: ' + plan.headerRow +
         ' • صفوف: ' + plan.totalRows +
         ' • حركات هتتسجل: <strong>' + plan.logs.length + '</strong>' +
-        ' • أعضاء هيتحدّث رصيدهم: <strong>' + plan.days.length + '</strong>' +
+        (plan.days.length ? ' • أعضاء هيتحدّث رصيدهم: <strong>' + plan.days.length + '</strong>' : '') +
         (warn.length ? ' • ' + warn.join(' • ') : '') +
       '</div>' +
       '<div style="font-size:12px;color:var(--muted);margin:6px 0">الأعمدة المفهومة: ' + (colNames(plan.cols).join(' • ') || 'مفيش') + '</div>' +
-      (plan.unmatched.length ? '<div style="font-size:12px;color:#b91c1c;margin:6px 0">صفوف مش متطابقة: ' + plan.unmatched.slice(0, 8).join(' ، ') + '</div>' : '') +
+      unHtml +
       (rowsHtml ? '<div class="table-wrap"><table><thead><tr><th>الكود</th><th>الاسم</th><th>التاريخ/الوقت</th><th>الحركة</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' : '') +
       '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
         '<button type="button" class="btn btn-outline" id="att-sheet-cancel">إلغاء</button>' +
@@ -6264,7 +6399,8 @@
     var msg = 'تم استيراد شيت البصمة: ' + plan.logs.length + ' حركة اتسجلت' +
       (plan.days.length ? ' • ' + plan.days.length + ' عضو اتحدّث رصيد حضوره' : '') +
       (plan.dup ? ' • ' + plan.dup + ' حركة مكررة اتخطت' : '') +
-      (plan.unmatched.length ? ' • ' + plan.unmatched.length + ' صف مش متطابق' : '');
+      (plan.unmatchedCodes && plan.unmatchedCodes.length ? ' • ' + plan.unmatchedCodes.length + ' كود مش موجود في الأعضاء' : '') +
+      (plan.singleDays ? ' • ' + plan.singleDays + ' يوم ببصمة واحدة' : '');
     showFeedback('att-feedback', msg, plan.unmatched.length > 0 && !plan.logs.length && !plan.days.length);
     var box = $('att-sheet-preview');
     if (box) box.innerHTML = '';
@@ -6443,6 +6579,530 @@
     plan: planWaitlist, apply: applyWaitlist,
     preview: function (sheets) { var p = planWaitlist(sheets); waitPlan = p; renderWaitPreview(p); return p; }
   };
+})();
+
+</script>
+<script>
+/* ===== قارئ ملفات Excel القديمة (.xls / BIFF داخل OLE2) — بدون أي مكتبة خارجية ===== */
+(function () {
+  function u16(b, o) { return (b[o] || 0) | ((b[o + 1] || 0) << 8); }
+  function u32(b, o) { return ((b[o] || 0) | ((b[o + 1] || 0) << 8) | ((b[o + 2] || 0) << 16) | ((b[o + 3] || 0) << 24)) >>> 0; }
+  function f64(b, o) {
+    var dv = new DataView(b.buffer, b.byteOffset + o, 8);
+    return dv.getFloat64(0, true);
+  }
+  function numStr(v) {
+    if (v === null || v === undefined || !isFinite(v)) return '';
+    if (Math.abs(v - Math.round(v)) < 1e-9) return String(Math.round(v));
+    var s = String(v);
+    if (s.length > 18) s = String(Number(v.toPrecision(15)));
+    return s;
+  }
+
+  /* ---------------- OLE2 / Compound File ---------------- */
+  function cfbStreams(u8) {
+    if (!(u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0)) {
+      throw new Error('الملف مش بصيغة Excel قديمة سليمة (توقيع الملف غلط).');
+    }
+    var ssz = 1 << u16(u8, 30), mssz = 1 << u16(u8, 32);
+    var firstDir = u32(u8, 48), miniCut = u32(u8, 56);
+    var firstMiniFat = u32(u8, 60), numMiniFat = u32(u8, 64);
+    var firstDifat = u32(u8, 68);
+    var secOff = function (s) { return 512 + s * ssz; };
+
+    var fatSectors = [], i;
+    for (i = 0; i < 109; i++) { var s0 = u32(u8, 76 + i * 4); if (s0 === 0xFFFFFFFF) break; fatSectors.push(s0); }
+    var d = firstDifat, guard = 0;
+    while (d !== 0xFFFFFFFF && d !== 0xFFFFFFFE && guard++ < 20000) {
+      var off = secOff(d), cnt = ssz / 4 - 1;
+      for (var k = 0; k < cnt; k++) { var v = u32(u8, off + k * 4); if (v !== 0xFFFFFFFF) fatSectors.push(v); }
+      d = u32(u8, off + ssz - 4);
+    }
+    var fat = [];
+    fatSectors.forEach(function (s) {
+      var o = secOff(s);
+      for (var k = 0; k < ssz / 4; k++) fat.push(u32(u8, o + k * 4));
+    });
+    if (!fat.length) throw new Error('جدول قطاعات الملف تالف (FAT فاضي).');
+
+    function chain(start) {
+      var out = [], s = start, g = 0;
+      while (s !== 0xFFFFFFFE && s !== 0xFFFFFFFF && g++ < 200000) {
+        out.push(s);
+        if (s >= fat.length) break;
+        s = fat[s];
+      }
+      return out;
+    }
+    function readChain(start, size) {
+      var secs = chain(start), out = new Uint8Array(secs.length * ssz), p = 0;
+      secs.forEach(function (s) {
+        var o = secOff(s);
+        for (var k = 0; k < ssz; k++) out[p++] = u8[o + k] || 0;
+      });
+      return (size && size < out.length) ? out.subarray(0, size) : out;
+    }
+
+    var dirBytes = readChain(firstDir);
+    var entries = [];
+    for (var o = 0; o + 128 <= dirBytes.length; o += 128) {
+      var type = dirBytes[o + 66];
+      if (!type) { entries.push(null); continue; }
+      var nameLen = dirBytes[o + 64], name = '';
+      for (var c = 0; c + 1 < Math.min(nameLen, 64); c += 2) {
+        name += String.fromCharCode(dirBytes[o + c] | (dirBytes[o + c + 1] << 8));
+      }
+      entries.push({
+        name: name.replace(/\u0000+$/, ''), type: type,
+        start: u32(dirBytes, o + 116), size: u32(dirBytes, o + 120)
+      });
+    }
+    var root = null;
+    for (i = 0; i < entries.length; i++) { if (entries[i] && entries[i].type === 5) { root = entries[i]; break; } }
+
+    var miniStream = null, miniFat = [];
+    if (root && firstMiniFat !== 0xFFFFFFFE && firstMiniFat !== 0xFFFFFFFF && numMiniFat > 0) {
+      var mf = readChain(firstMiniFat);
+      for (var q = 0; q + 4 <= mf.length; q += 4) miniFat.push(u32(mf, q));
+      if (root.start !== 0xFFFFFFFE && root.start !== 0xFFFFFFFF && root.size) miniStream = readChain(root.start, root.size);
+    }
+    function chainMini(start) {
+      var out = [], s = start, g = 0;
+      while (s !== 0xFFFFFFFE && s !== 0xFFFFFFFF && g++ < 200000) {
+        out.push(s);
+        if (miniFat[s] === undefined) break;
+        s = miniFat[s];
+      }
+      return out;
+    }
+    function readStream(ent) {
+      if (!ent) return null;
+      if (ent.size >= miniCut || ent.type === 5 || !miniStream) return readChain(ent.start, ent.size);
+      var secs = chainMini(ent.start), out = new Uint8Array(secs.length * mssz), p = 0;
+      secs.forEach(function (s) {
+        var o = s * mssz;
+        for (var k = 0; k < mssz; k++) out[p++] = miniStream[o + k] || 0;
+      });
+      return ent.size < out.length ? out.subarray(0, ent.size) : out;
+    }
+
+    var out = {};
+    entries.forEach(function (e) { if (e && e.type === 2) out[e.name] = readStream(e); });
+    return out;
+  }
+
+  /* ---------------- SST مع CONTINUE ---------------- */
+  function Cursor(chunks) { this.chunks = chunks; this.ci = 0; this.off = 0; }
+  Cursor.prototype.more = function () {
+    while (this.ci < this.chunks.length && this.off >= this.chunks[this.ci].length) { this.ci++; this.off = 0; }
+    return this.ci < this.chunks.length;
+  };
+  Cursor.prototype.byte = function () {
+    if (!this.more()) return 0;
+    return this.chunks[this.ci][this.off++] || 0;
+  };
+  Cursor.prototype.u16 = function () { var a = this.byte(); var b = this.byte(); return (b << 8) | a; };
+  Cursor.prototype.u32 = function () { var a = this.u16(); var b = this.u16(); return ((b << 16) | a) >>> 0; };
+  Cursor.prototype.skip = function (n) { while (n-- > 0) { if (!this.more()) return; this.off++; } };
+  Cursor.prototype.crossed = function () { return this.off >= this.chunks[this.ci].length; };
+
+  function parseSst(chunks) {
+    var cur = new Cursor(chunks), out = [];
+    cur.u32();                       // إجمالي المرات
+    var uniq = cur.u32();
+    for (var s = 0; s < uniq && s < 400000; s++) {
+      if (!cur.more()) break;
+      var cch = cur.u16(), grbit = cur.byte();
+      var rich = grbit & 0x08, ext = grbit & 0x04, wide = grbit & 0x01;
+      var str = '', left = cch;
+      while (left > 0) {
+        if (cur.crossed()) {
+          cur.ci++; cur.off = 0;
+          if (cur.ci >= cur.chunks.length) break;
+          wide = (cur.chunks[cur.ci][cur.off++] || 0) & 0x01;
+        }
+        var ch = cur.chunks[cur.ci];
+        if (wide) {
+          if (cur.off + 2 > ch.length) {
+            cur.ci++; cur.off = 0;
+            if (cur.ci >= cur.chunks.length) break;
+            wide = (cur.chunks[cur.ci][cur.off++] || 0) & 0x01;
+            ch = cur.chunks[cur.ci];
+          }
+          str += String.fromCharCode((ch[cur.off] || 0) | ((ch[cur.off + 1] || 0) << 8));
+          cur.off += 2;
+        } else {
+          str += String.fromCharCode(ch[cur.off++] || 0);
+        }
+        left--;
+      }
+      if (rich) { var runs = cur.u16(); cur.skip(4 * runs); }
+      if (ext) { var cb = cur.u32(); cur.skip(cb); }
+      out.push(str);
+    }
+    return out;
+  }
+
+  /* ---------------- BIFF ---------------- */
+  function rkValue(rk) {
+    var v;
+    if (rk & 0x02) {
+      v = (rk | 0) >> 2;
+    } else {
+      var buf = new ArrayBuffer(8), dv = new DataView(buf);
+      dv.setUint32(0, 0, true);
+      dv.setUint32(4, (rk & 0xFFFFFFFC) >>> 0, true);
+      v = dv.getFloat64(0, true);
+    }
+    if (rk & 0x01) v = v / 100;
+    return v;
+  }
+
+  function readLabel(b, off, ver) {
+    var cch = u16(b, off), p = off + 2, i, s = '';
+    if (ver >= 0x0600) {
+      var grbit = b[p] || 0; p += 1;
+      if (grbit & 0x01) { for (i = 0; i < cch; i++) s += String.fromCharCode(u16(b, p + i * 2)); }
+      else { for (i = 0; i < cch; i++) s += String.fromCharCode(b[p + i] || 0); }
+    } else {
+      for (i = 0; i < cch; i++) s += String.fromCharCode(b[p + i] || 0);
+    }
+    return s;
+  }
+
+  function biffSheets(stream) {
+    var b = stream, n = b.length, ver = 0x0600;
+    var bounds = [], sst = [], p = 0, guard = 0;
+
+    while (p + 4 <= n && guard++ < 400000) {
+      var id = u16(b, p), len = u16(b, p + 2), d = p + 4;
+      if (id === 0x0809) {
+        ver = u16(b, d);
+        var dt = u16(b, d + 2);
+        if (dt !== 0x0005 && dt !== 0x0009) break;
+      } else if (id === 0x002F) {
+        throw new Error('الملف محمي بكلمة سر أو متشفّر، لازم تفك الحماية الأول.');
+      } else if (id === 0x0085) {
+        var soff = u32(b, d);
+        var cch = b[d + 6] || 0, grbit = b[d + 7] || 0, name = '', i;
+        if (grbit & 0x01) { for (i = 0; i < cch; i++) name += String.fromCharCode(u16(b, d + 8 + i * 2)); }
+        else { for (i = 0; i < cch; i++) name += String.fromCharCode(b[d + 8 + i] || 0); }
+        bounds.push({ name: name || ('ورقة ' + (bounds.length + 1)), off: soff });
+      } else if (id === 0x00FC) {
+        var chunks = [b.subarray(d, d + len)], q = d + len;
+        while (q + 4 <= n && u16(b, q) === 0x003C) {
+          var clen = u16(b, q + 2);
+          chunks.push(b.subarray(q + 4, q + 4 + clen));
+          q += 4 + clen;
+        }
+        sst = parseSst(chunks);
+        p = q;
+        continue;
+      } else if (id === 0x000A) {
+        break;
+      }
+      p = d + len;
+    }
+
+    if (!bounds.length) throw new Error('مفيش أي ورقة عمل جوه الملف (BOUNDSHEET مش موجود).');
+
+    function setCell(rows, r, c, v) {
+      if (!rows[r]) rows[r] = [];
+      rows[r][c] = v;
+    }
+
+    function parseSheet(startOff) {
+      var rows = [], p2 = startOff, g = 0, pending = null;
+      while (p2 + 4 <= n && g++ < 800000) {
+        var id2 = u16(b, p2), len2 = u16(b, p2 + 2), d2 = p2 + 4;
+        if (id2 === 0x000A) break;
+        if (id2 === 0x00FD) {
+          var ix = u32(b, d2 + 6);
+          setCell(rows, u16(b, d2), u16(b, d2 + 2), sst[ix] === undefined ? '' : sst[ix]);
+        } else if (id2 === 0x0204 || id2 === 0x00D6) {
+          setCell(rows, u16(b, d2), u16(b, d2 + 2), readLabel(b, d2 + 6, ver));
+        } else if (id2 === 0x0203) {
+          setCell(rows, u16(b, d2), u16(b, d2 + 2), numStr(f64(b, d2 + 6)));
+        } else if (id2 === 0x027E) {
+          setCell(rows, u16(b, d2), u16(b, d2 + 2), numStr(rkValue(u32(b, d2 + 6))));
+        } else if (id2 === 0x00BD) {
+          var row = u16(b, d2), c1 = u16(b, d2 + 2), c2 = u16(b, d2 + len2 - 2);
+          for (var c = c1, k = d2 + 4; c <= c2; c++, k += 6) setCell(rows, row, c, numStr(rkValue(u32(b, k + 2))));
+        } else if (id2 === 0x0205) {
+          var isErr = b[d2 + 7], bv = b[d2 + 6];
+          setCell(rows, u16(b, d2), u16(b, d2 + 2), isErr ? '' : (bv ? '1' : '0'));
+        } else if (id2 === 0x0006) {
+          var r2 = u16(b, d2), c3 = u16(b, d2 + 2);
+          if (u16(b, d2 + 12) === 0xFFFF) {
+            var t = b[d2 + 6];
+            if (t === 0) { pending = { r: r2, c: c3 }; }
+            else if (t === 1) { setCell(rows, r2, c3, b[d2 + 8] ? '1' : '0'); }
+            else { setCell(rows, r2, c3, ''); }
+          } else {
+            setCell(rows, r2, c3, numStr(f64(b, d2 + 6)));
+          }
+        } else if (id2 === 0x0207 && pending) {
+          setCell(rows, pending.r, pending.c, readLabel(b, d2, ver));
+          pending = null;
+        }
+        p2 = d2 + len2;
+      }
+      return rows;
+    }
+
+    return bounds.map(function (s) { return { name: s.name, rows: parseSheet(s.off) }; });
+  }
+
+  function xlsSheets(u8) {
+    var streams = cfbStreams(u8);
+    var wb = streams['Workbook'] || streams['Book'] || streams['WORKBOOK'] || streams['BOOK'];
+    if (!wb) {
+      var names = Object.keys(streams);
+      throw new Error('مفيش ورقة عمل جوه الملف (الملفات اللي جواه: ' + (names.slice(0, 6).join(' ، ') || 'مفيش') + ').');
+    }
+    var sheets = biffSheets(wb);
+    if (!sheets.length) throw new Error('الملف مفتوح بس مفيش فيه ورقات فيها بيانات.');
+    return sheets;
+  }
+
+  window.__xlsSheets = xlsSheets;
+  window.__isOle2 = function (u8) {
+    return !!(u8 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0);
+  };
+})();
+
+</script>
+<script>
+/* ---------- بحث موظف: حضوره وانصرافه وساعاته (يومي + شهري) ---------- */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var pick = null;
+
+  function pad(n) { n = Number(n) || 0; return (n < 10 ? '0' : '') + n; }
+  function monthOf(t) { return String(t || '').slice(0, 7); }
+  function secs(t) {
+    var m = /(\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(t || '').slice(11));
+    if (!m) return null;
+    return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0);
+  }
+  function hhmm(t) { var s = secs(t); if (s === null) return '-'; return pad(Math.floor(s / 3600) % 24) + ':' + pad(Math.floor(s % 3600 / 60)); }
+  function hrs(v) { var s = (Math.round(v * 100) / 100).toFixed(2); return s.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1'); }
+  function monthLabel(m) {
+    var p = String(m || '').split('-');
+    var names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    return p.length === 2 ? names[Number(p[1]) - 1] + ' ' + p[0] : m;
+  }
+  function dayName(d) { return WD[new Date(d + 'T00:00:00').getDay()]; }
+  function daysInMonth(m) { var p = String(m).split('-'); return new Date(Number(p[0]), Number(p[1]), 0).getDate(); }
+
+  function allLogs() { return (state.attendanceLogs || []); }
+
+  function monthsFor(code) {
+    var m = {};
+    allLogs().forEach(function (l) { if (String(l.empCode) === String(code)) m[monthOf(l.time)] = 1; });
+    return Object.keys(m).sort().reverse();
+  }
+
+  function findEmps(q) {
+    q = String(q || '').trim().toLowerCase();
+    if (!q) return [];
+    var out = [], seen = {};
+    (state.employees || []).forEach(function (e) {
+      var hay = (String(e.code || '') + ' ' + String(e.name || '') + ' ' + String(e.dept || '')).toLowerCase();
+      if (hay.indexOf(q) !== -1) { out.push({ code: String(e.code || ''), name: e.name || '', dept: e.dept || '', ghost: false }); seen[String(e.code)] = 1; }
+    });
+    allLogs().forEach(function (l) {
+      var c = String(l.empCode || '');
+      if (!c || seen[c]) return;
+      var hay = (c + ' ' + String(l.empName || '')).toLowerCase();
+      if (hay.indexOf(q) !== -1) { seen[c] = 1; out.push({ code: c, name: l.empName || '', dept: '', ghost: true }); }
+    });
+    return out.slice(0, 12);
+  }
+
+  function dayMap(code, month) {
+    var logs = allLogs().filter(function (l) { return String(l.empCode) === String(code) && monthOf(l.time) === month; });
+    logs.sort(function (a, b) { return String(a.time) < String(b.time) ? -1 : 1; });
+    var by = {};
+    logs.forEach(function (l) {
+      var d = String(l.time).slice(0, 10);
+      (by[d] = by[d] || []).push(l);
+    });
+    return by;
+  }
+
+  function summarize(arr) {
+    var ins = arr.filter(function (l) { return String(l.type || '').indexOf('حضور') !== -1; });
+    var outs = arr.filter(function (l) { return String(l.type || '').indexOf('انصراف') !== -1; });
+    var inT = ins.length ? ins[0].time : arr[0].time;
+    var outT = outs.length ? outs[outs.length - 1].time : (arr.length > 1 ? arr[arr.length - 1].time : '');
+    var h = 0, note = [];
+    if (outT) {
+      var a = secs(inT), b = secs(outT);
+      if (a !== null && b !== null && b > a) h = (b - a) / 3600;
+    }
+    if (arr.length === 1) note.push('بصمة واحدة');
+    else if (arr.length % 2 === 1) note.push(arr.length + ' بصمات');
+    if (!outT) note.push('مفيش انصراف');
+    return { inT: inT, outT: outT, hours: h, count: arr.length, note: note.join(' • ') };
+  }
+
+  function renderDay() {
+    var box = $('punch-day-detail');
+    if (!box || !pick) return;
+    var d = $('punch-day') ? $('punch-day').value : '';
+    if (!d) { box.innerHTML = ''; return; }
+    var month = monthOf(d);
+    var by = dayMap(pick.code, month);
+    var arr = by[d] || [];
+    if (!arr.length) {
+      box.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--muted)">مفيش بصمات مسجلة يوم ' + d + ' (' + dayName(d) + ').</div>';
+      return;
+    }
+    var s = summarize(arr);
+    var chips = arr.map(function (l) {
+      var t = String(l.type || '');
+      var col = t.indexOf('انصراف') !== -1 ? '#b91c1c' : (t.indexOf('حضور') !== -1 ? '#047857' : '#1e3a8a');
+      return '<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:' + col + '">' + hhmm(l.time) + ' — ' + (t || 'بصمة') + '</span>';
+    }).join('');
+    box.innerHTML =
+      '<div class="feedback-banner" style="display:block;background:#f8fafc;border:1px solid #e2e8f0;color:#0f172a">' +
+        'يوم <strong>' + d + '</strong> (' + dayName(d) + ') • حضور: <strong>' + hhmm(s.inT) + '</strong> • انصراف: <strong>' + (s.outT ? hhmm(s.outT) : '-') + '</strong> • الساعات: <strong>' + (s.hours ? hrs(s.hours) : '-') + '</strong>' +
+        (s.note ? ' • ' + s.note : '') +
+      '</div>' +
+      '<div style="margin:8px 0">' + chips + '</div>';
+  }
+
+  function renderDetail() {
+    var box = $('punch-detail');
+    if (!box) return;
+    if (!pick) { box.innerHTML = ''; return; }
+    var sel = $('punch-month');
+    var ms = monthsFor(pick.code);
+    if (!ms.length) ms = [new Date().toISOString().slice(0, 7)];
+    if (sel && sel.tagName === 'SELECT') {
+      var keep = sel.value;
+      sel.innerHTML = ms.map(function (m) { return '<option value="' + m + '">' + monthLabel(m) + '</option>'; }).join('');
+      sel.value = ms.indexOf(keep) >= 0 ? keep : ms[0];
+    }
+    var month = sel && sel.value ? sel.value : ms[0];
+    var by = dayMap(pick.code, month);
+    var dates = Object.keys(by).sort();
+    var totalH = 0, single = 0;
+    dates.forEach(function (d) { var s = summarize(by[d]); totalH += s.hours; if (s.count === 1) single++; });
+
+    var head = '<div class="feedback-banner" style="display:block;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a">' +
+      'الموظف: <strong>' + (pick.name || '-') + '</strong> • الكود: <strong>' + pick.code + '</strong>' +
+      (pick.dept ? ' • ' + pick.dept : '') +
+      (pick.ghost ? ' • <span style="color:#b45309">مش في قائمة الأعضاء، بصمات بس</span>' : '') +
+      ' • شهر: <strong>' + monthLabel(month) + '</strong></div>';
+
+    if (!dates.length) {
+      box.innerHTML = head + '<div style="padding:14px;color:var(--muted);font-size:13px">مفيش بصمات مسجلة للموظف ده في ' + monthLabel(month) + '. لو عنده شيت بصمة، ارفعه من الكارت اللي فوق.</div>';
+      return;
+    }
+
+    var showAll = $('punch-show-all') ? $('punch-show-all').checked : true;
+    var rows = '';
+    if (showAll) {
+      var n = daysInMonth(month);
+      for (var i = 1; i <= n; i++) {
+        var d = month + '-' + pad(i);
+        if (by[d]) { var s = summarize(by[d]); rows += rowHtml(d, s); }
+        else rows += '<tr style="color:#94a3b8"><td>' + d + '</td><td>' + dayName(d) + '</td><td>-</td><td>-</td><td>-</td><td style="font-size:12px">مفيش بصمة في الشيت</td></tr>';
+      }
+    } else {
+      dates.forEach(function (d) { rows += rowHtml(d, summarize(by[d])); });
+    }
+
+    var lastDay = $('punch-day') && $('punch-day').value && monthOf($('punch-day').value) === month ? $('punch-day').value : dates[dates.length - 1];
+
+    box.innerHTML = head +
+      '<div class="form-grid" style="align-items:end;margin-top:10px">' +
+        '<div class="form-group"><label>يوم محدد (تفاصيل اليوم)</label><input type="date" id="punch-day" value="' + lastDay + '" /></div>' +
+        '<div class="form-group"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="punch-show-all"' + (showAll ? ' checked' : '') + ' /> اعرض كل أيام الشهر</label></div>' +
+      '</div>' +
+      '<div id="punch-day-detail"></div>' +
+      '<div class="kpi-grid" style="margin:10px 0">' +
+        '<div class="kpi-card"><div class="kpi-title">أيام الحضور</div><div class="kpi-value">' + dates.length + '</div></div>' +
+        '<div class="kpi-card"><div class="kpi-title">إجمالي الساعات</div><div class="kpi-value">' + hrs(totalH) + '</div></div>' +
+        '<div class="kpi-card"><div class="kpi-title">متوسط اليوم</div><div class="kpi-value">' + hrs(dates.length ? totalH / dates.length : 0) + '</div></div>' +
+        '<div class="kpi-card"><div class="kpi-title">أيام ببصمة واحدة</div><div class="kpi-value">' + single + '</div></div>' +
+      '</div>' +
+      '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th><th>ملاحظة</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+
+    var dayEl = $('punch-day'), allEl = $('punch-show-all');
+    if (dayEl) dayEl.addEventListener('change', renderDay);
+    if (allEl) allEl.addEventListener('change', renderDetail);
+    renderDay();
+  }
+
+  function rowHtml(d, s) {
+    return '<tr><td>' + d + '</td><td>' + dayName(d) + '</td><td>' + hhmm(s.inT) + '</td><td>' + (s.outT ? hhmm(s.outT) : '-') + '</td><td>' + (s.hours ? hrs(s.hours) : '-') + '</td><td style="font-size:12px;color:#b45309">' + s.note + '</td></tr>';
+  }
+
+  function renderResults() {
+    var box = $('punch-results');
+    if (!box) return;
+    var q = $('punch-q') ? $('punch-q').value : '';
+    var list = findEmps(q);
+    if (!String(q || '').trim()) { box.innerHTML = ''; return; }
+    if (!list.length) { box.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--muted)">مفيش موظف بالاسم أو الكود ده.</div>'; return; }
+    box.innerHTML = list.map(function (e) {
+      return '<button type="button" class="btn btn-outline punch-pick" data-code="' + e.code + '" style="margin:0 6px 6px 0">' + (e.name || 'بدون اسم') + ' — ' + e.code + (e.ghost ? ' (بصمات فقط)' : '') + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.punch-pick'), function (b) {
+      b.addEventListener('click', function () {
+        var code = b.getAttribute('data-code');
+        pick = null;
+        list.forEach(function (e) { if (String(e.code) === String(code)) pick = e; });
+        if (!pick) pick = { code: code, name: '', dept: '', ghost: true };
+        var ms = monthsFor(pick.code);
+        var mi = $('punch-month');
+        if (mi) mi.value = ms.length ? ms[0] : new Date().toISOString().slice(0, 7);
+        var dy = $('punch-day');
+        if (dy) dy.value = '';
+        renderResults();
+        renderDetail();
+      });
+    });
+  }
+
+  function wire() {
+    var q = $('punch-q'), mi = $('punch-month');
+    if (!q) return;
+    q.addEventListener('input', renderResults);
+    if (mi) mi.addEventListener('change', renderDetail);
+    if (mi && !mi.value) {
+      var ms = {};
+      allLogs().forEach(function (l) { ms[monthOf(l.time)] = 1; });
+      var keys = Object.keys(ms).sort().reverse();
+      mi.value = keys.length ? keys[0] : new Date().toISOString().slice(0, 7);
+    }
+  }
+
+  window.__punchPick = function (code, month, day) {
+    var list = findEmps(String(code));
+    pick = null;
+    list.forEach(function (e) { if (String(e.code) === String(code)) pick = e; });
+    if (!pick) pick = { code: String(code), name: '', dept: '', ghost: true };
+    if ($('punch-month') && month) $('punch-month').value = month;
+    if ($('punch-day')) $('punch-day').value = day || '';
+    renderResults();
+    renderDetail();
+    return pick.code;
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  var _ra = typeof renderAll === 'function' ? renderAll : null;
+  if (_ra) {
+    renderAll = function () {
+      var r = _ra.apply(null, arguments);
+      if (pick) renderDetail();
+      return r;
+    };
+  }
 })();
 
 </script>
