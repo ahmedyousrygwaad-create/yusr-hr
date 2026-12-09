@@ -217,6 +217,18 @@
     .ec-row b { font-weight: 700; color: #0f172a; }
     .ec-qr { align-self: flex-end; flex: 0 0 auto; }
     .ec-qr svg { display: block; }
+    .mp-sheet-wrap { border: 1px solid #94a3b8; border-radius: 6px; background: #fff; overflow: auto; max-height: 620px; }
+    .mp-sheet { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }
+    .mp-sheet th, .mp-sheet td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: right; }
+    .mp-sheet thead th { background: #1e3a8a; color: #fff; font-weight: 800; font-size: 12px; position: sticky; top: 0; z-index: 2; border-color: #1e3a8a; }
+    .mp-sheet tbody tr:nth-child(even) td { background: #f8fafc; }
+    .mp-sheet tr.mp-band td { background: #e2e8f0 !important; font-weight: 800; color: #0f172a; font-size: 12px; }
+    .mp-sheet tr.mp-total td { background: #dbeafe !important; font-weight: 800; border-top: 2px solid #1e3a8a; }
+    .mp-sheet td.mp-num { text-align: center; font-variant-numeric: tabular-nums; }
+    .mp-summary { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; padding: 8px 12px; margin-bottom: 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+    .mp-sum-item { display: inline-flex; align-items: baseline; gap: 6px; }
+    .mp-sum-item .kpi-title { font-size: 12px; color: #475569; }
+    .mp-sum-item .kpi-value { font-size: 15px; font-weight: 800; color: #0f172a; }
     @media print {
       body.ec-printing > *:not(#ec-print-root) { display: none !important; }
       body.ec-printing #ec-print-root { display: block !important; }
@@ -232,6 +244,13 @@
       #mp-print-root table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
       #mp-print-root th, #mp-print-root td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: right; }
       #mp-print-root table { page-break-inside: avoid; }
+      #mp-print-root .mp-sheet { page-break-inside: auto; font-size: 10.5px; }
+      #mp-print-root .mp-sheet thead { display: table-header-group; }
+      #mp-print-root .mp-sheet thead th { position: static; background: #1e3a8a !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #mp-print-root .mp-sheet tr.mp-band td { background: #e2e8f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #mp-print-root .mp-sheet tr.mp-total td { background: #dbeafe !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #mp-print-root .mp-sheet-wrap { max-height: none; border: none; overflow: visible; }
+      #mp-print-root .mp-summary { border: none; background: #fff; padding: 0 0 3mm 0; }
     }
 
     @media (max-width: 900px) {
@@ -558,8 +577,8 @@
       </div>
       <div id="mp-body" style="margin-top:10px"></div>
       <p class="note-line">
-        التقرير بيحسب عدد الأعضاء في كل فرع وكل وظيفة وكل حالة، والإجماليات معاه، وبيتحكم فيه فلتر الفرع وفلتر الحالة والبحث بالاسم أو الكود.
-        «طباعة التقرير» بتطلع نسخة A4 فيها نفس الأرقام، و«تصدير Excel» و«تصدير CSV» بينزلوا نفس الجدول.
+        التقرير شيت واحد بأعمدة النوع والفرع والوظيفة والحالة والعدد والنسبة، متجمع على الفرع والوظيفة والحالة، وفي الآخر صف الإجمالي.
+        فلتر الفرع وفلتر الحالة والبحث فوق الشيت. «طباعة التقرير» بتطلع نفس الشيت على A4، و«تصدير Excel» و«تصدير CSV» بينزلوا نفس الصفوف بنفس الأعمدة.
       </p>
     </div>
 
@@ -2722,15 +2741,35 @@
       return Object.keys(g).sort((a, b) => g[b] - g[a] || String(a).localeCompare(String(b))).map(k => ({ key: k, count: g[k] }));
     }
 
-    function mpTableHtml(title, list, keyFn) {
-      const groups = mpGroups(list, keyFn);
+    function mpSheetHtml(list) {
       const total = list.length;
-      let html = '<h4 style="margin:14px 0 6px">' + title + '</h4><div class="table-wrap"><table class="table-compact"><thead><tr><th>' + title + '</th><th>عدد</th><th>النسبة</th></tr></thead><tbody>';
-      html += groups.length
-        ? groups.map(r => '<tr><td>' + r.key + '</td><td><b>' + r.count + '</b></td><td>' + (total ? Math.round((r.count / total) * 1000) / 10 : 0) + '%</td></tr>').join('')
-        : '<tr><td colspan="3" style="text-align:center;color:var(--muted)">مفيش بيانات.</td></tr>';
-      html += '</tbody><tfoot><tr><th>الإجمالي</th><th>' + total + '</th><th>' + (total ? '100%' : '0%') + '</th></tr></tfoot></table></div>';
-      return html;
+      const pct = n => (total ? Math.round((n / total) * 1000) / 10 : 0) + '%';
+      const dims = [
+        ['الفرع / الإدارة', e => e.dept, 1],
+        ['الوظيفة', e => e.role, 2],
+        ['الحالة الوظيفية', e => e.status, 3]
+      ];
+      let rows = '';
+      if (!total) {
+        rows = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">مفيش بيانات مطابقة للفلاتر.</td></tr>';
+      } else {
+        dims.forEach(d => {
+          const groups = mpGroups(list, d[1]);
+          rows += '<tr class="mp-band"><td colspan="6">' + d[0] + ' (' + groups.length + ')</td></tr>';
+          groups.forEach(g => {
+            const cells = [d[0], '', '', ''];
+            cells[d[2]] = g.key;
+            rows += '<tr><td>' + cells[0] + '</td><td>' + cells[1] + '</td><td>' + cells[2] + '</td><td>' + cells[3] + '</td>' +
+              '<td class="mp-num">' + g.count + '</td><td class="mp-num">' + pct(g.count) + '</td></tr>';
+          });
+        });
+      }
+      rows += '<tr class="mp-total"><td colspan="4">الإجمالي</td><td class="mp-num">' + total + '</td><td class="mp-num">' + (total ? '100%' : '0%') + '</td></tr>';
+      return '<div class="table-wrap mp-sheet-wrap">' +
+        '<table class="mp-sheet">' +
+        '<colgroup><col style="width:20%" /><col style="width:22%" /><col style="width:20%" /><col style="width:16%" /><col style="width:11%" /><col style="width:11%" /></colgroup>' +
+        '<thead><tr><th>النوع</th><th>الفرع</th><th>الوظيفة</th><th>الحالة</th><th>العدد</th><th>النسبة</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>';
     }
 
     function renderManpower() {
@@ -2746,15 +2785,13 @@
       }
       const list = mpList();
       body.innerHTML =
-        '<div class="kpi-grid">' +
-          '<div class="kpi-card"><div class="kpi-title">إجمالي الأعضاء</div><div class="kpi-value">' + list.length + '</div></div>' +
-          '<div class="kpi-card teal"><div class="kpi-title">عدد الفروع</div><div class="kpi-value">' + mpGroups(list, e => e.dept).length + '</div></div>' +
-          '<div class="kpi-card warn"><div class="kpi-title">عدد الوظائف</div><div class="kpi-value">' + mpGroups(list, e => e.role).length + '</div></div>' +
-          '<div class="kpi-card"><div class="kpi-title">مؤمن عليهم</div><div class="kpi-value">' + list.filter(e => insOnOf(e, P)).length + '</div></div>' +
+        '<div class="mp-summary">' +
+          '<span class="mp-sum-item"><span class="kpi-title">إجمالي الأعضاء</span><span class="kpi-value">' + list.length + '</span></span>' +
+          '<span class="mp-sum-item"><span class="kpi-title">الفروع</span><span class="kpi-value">' + mpGroups(list, e => e.dept).length + '</span></span>' +
+          '<span class="mp-sum-item"><span class="kpi-title">الوظائف</span><span class="kpi-value">' + mpGroups(list, e => e.role).length + '</span></span>' +
+          '<span class="mp-sum-item"><span class="kpi-title">مؤمن عليهم</span><span class="kpi-value">' + list.filter(e => insOnOf(e, P)).length + '</span></span>' +
         '</div>' +
-        mpTableHtml('الفرع / الإدارة', list, e => e.dept) +
-        mpTableHtml('الوظيفة', list, e => e.role) +
-        mpTableHtml('الحالة الوظيفية', list, e => e.status);
+        mpSheetHtml(list);
     }
 
     function printManpower() {
@@ -2795,23 +2832,29 @@
 
     function mpExportRows() {
       const list = mpList();
+      const total = list.length;
+      const pct = n => (total ? Math.round((n / total) * 1000) / 10 : 0) + '%';
       const rows = [];
-      [['الفرع / الإدارة', e => e.dept], ['الوظيفة', e => e.role], ['الحالة الوظيفية', e => e.status]].forEach(pair => {
-        mpGroups(list, pair[1]).forEach(r => rows.push([pair[0], r.key, r.count]));
+      [['الفرع / الإدارة', e => e.dept, 1], ['الوظيفة', e => e.role, 2], ['الحالة الوظيفية', e => e.status, 3]].forEach(d => {
+        mpGroups(list, d[1]).forEach(r => {
+          const cells = [d[0], '', '', ''];
+          cells[d[2]] = r.key;
+          rows.push([cells[0], cells[1], cells[2], cells[3], r.count, pct(r.count)]);
+        });
       });
-      rows.push(['الإجمالي', '', list.length]);
+      rows.push(['الإجمالي', '', '', '', total, total ? '100%' : '0%']);
       return { list: list, rows: rows };
     }
 
     function exportManpowerCSV() {
       const d = mpExportRows();
-      downloadCSV('manpower-' + payrollMonthKey() + '.csv', ['النوع', 'البند', 'العدد'], d.rows);
+      downloadCSV('manpower-' + payrollMonthKey() + '.csv', ['النوع', 'الفرع', 'الوظيفة', 'الحالة', 'العدد', 'النسبة'], d.rows);
       showFeedback('mp-feedback', 'تم تصدير CSV لـ ' + d.list.length + ' عضو.', false);
     }
 
     function exportManpowerExcel() {
       const d = mpExportRows();
-      const head = ['النوع', 'البند', 'العدد'];
+      const head = ['النوع', 'الفرع', 'الوظيفة', 'الحالة', 'العدد', 'النسبة'];
       const htmlTable = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
         '<head><meta charset="utf-8" /></head><body dir="rtl"><table border="1"><thead><tr>' +
         head.map(h => '<th style="background:#1e3a8a;color:#fff">' + h + '</th>').join('') + '</tr></thead><tbody>' +
