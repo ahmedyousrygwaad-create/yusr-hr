@@ -413,6 +413,7 @@
     <button type="button" class="nav-btn" data-tab="attendance">الحضور والانصراف بالبصمة</button>
     <button type="button" class="nav-btn" data-tab="leave">الإجازات والأرصدة والعطلات</button>
     <button type="button" class="nav-btn" data-tab="payroll">الرواتب وتحليل المرتبات</button>
+    <button type="button" class="nav-btn" data-tab="insurance">التأمينات</button>
     <button type="button" class="nav-btn" data-tab="loans">نظام السلف والخصومات</button>
     <button type="button" class="nav-btn" data-tab="penalties">الجزاءات</button>
     <button type="button" class="nav-btn" data-tab="evaluations">تقييمات الأداء</button>
@@ -1402,6 +1403,7 @@
                 <th>قيمة الجزاء</th>
                 <th>إجازة بدون أجر</th>
                 <th>السلف</th>
+                <th class="no-print">خصم تأمينات</th>
                 <th>تأمينات العامل</th>
                 <th>صافي المرتب</th>
                 <th class="no-print">قسيمة</th>
@@ -1415,6 +1417,45 @@
     </section>
 
     <!-- 6. LOANS SYSTEM (نظام السلف) -->
+    <section id="insurance" class="section">
+      <div class="card">
+        <div class="card-header"><h3>التأمينات — تفعيل وإيقاف وحصص الشهر</h3></div>
+        <div id="ins-feedback" class="feedback-banner"></div>
+        <div class="form-grid">
+          <div class="form-group"><label>ابحث بالاسم أو الكود</label><input type="text" id="ins-search" placeholder="اكتب اسم أو كود..." autocomplete="off" /></div>
+          <div class="form-group"><label>عرض</label>
+            <select id="ins-filter">
+              <option value="all">الكل</option>
+              <option value="on">المؤمن عليهم بس</option>
+              <option value="off">غير المؤمن عليهم بس</option>
+            </select>
+          </div>
+          <div class="form-group"><label>شهر المرتب</label><input type="text" id="ins-month-label" readonly tabindex="-1" /></div>
+        </div>
+        <div class="kpi-grid" id="ins-kpis"></div>
+        <div class="table-wrap">
+          <table class="table-compact">
+            <thead>
+              <tr>
+                <th>الكود</th>
+                <th>الاسم</th>
+                <th>الفرع</th>
+                <th>التأمين</th>
+                <th>الأجر التأميني</th>
+                <th>حصة العامل</th>
+                <th>حصة الشركة</th>
+                <th>خصم في المرتب</th>
+                <th>الرقم التأميني</th>
+              </tr>
+            </thead>
+            <tbody id="ins-body"></tbody>
+            <tfoot id="ins-foot"></tfoot>
+          </table>
+        </div>
+        <p class="note-line" id="ins-note"></p>
+      </div>
+    </section>
+
     <section id="loans" class="section">
       <div class="card">
         <div class="card-header"><h3>إضافة سلفة جديدة لعضو</h3></div>
@@ -2239,6 +2280,7 @@
       closingAudit: [],
       leaves: [],
       leaveAccruals: [],
+      insDeduct: {},
       holidays: [
         { id: 9001, date: '2026-01-07', name: 'عيد الميلاد المجيد', recurring: true },
         { id: 9002, date: '2026-01-25', name: 'عيد الشرطة وثورة 25 يناير', recurring: true },
@@ -2504,6 +2546,102 @@
       };
     }
 
+    function insOnOf(e, P) {
+      P = P || getPolicy();
+      return (e.insOn === undefined || e.insOn === null) ? !!P.insEnabled : !!e.insOn;
+    }
+
+    function toggleEmpInsurance(id) {
+      const e = (state.employees || []).find(x => String(x.id) === String(id));
+      if (!e) return;
+      const P = getPolicy();
+      e.insOn = !insOnOf(e, P);
+      saveState();
+      renderAll();
+      showFeedback('ins-feedback', 'التأمين على ' + e.name + ': ' + (e.insOn ? 'مفعّل — مؤمن عليه.' : 'موقوف — غير مؤمن عليه.'), false);
+    }
+
+    function insDeductTickOf(e) {
+      return !!((state.insDeduct || {})[payrollMonthKey()] || {})[String(e.code)];
+    }
+
+    function toggleInsDeduct(id) {
+      const e = (state.employees || []).find(x => String(x.id) === String(id));
+      if (!e) return;
+      const P = getPolicy();
+      if (!insOnOf(e, P)) {
+        showFeedback('ins-feedback', e.name + ' مش مؤمن عليه أصلًا، فعّل التأمين الأول من تبويب التأمينات.', true);
+        return;
+      }
+      const month = payrollMonthKey();
+      if (!state.insDeduct) state.insDeduct = {};
+      if (!state.insDeduct[month]) state.insDeduct[month] = {};
+      const nowOn = !state.insDeduct[month][String(e.code)];
+      if (nowOn) state.insDeduct[month][String(e.code)] = true;
+      else delete state.insDeduct[month][String(e.code)];
+      saveState();
+      renderAll();
+      showFeedback('ins-feedback', 'خصم تأمينات ' + e.name + ' لشهر ' + month + ': ' + (nowOn ? 'مفعّل.' : 'متوقف.'), false);
+    }
+
+    function renderInsuranceTab() {
+      const body = document.getElementById('ins-body');
+      if (!body) return;
+      const P = getPolicy();
+      const q = (document.getElementById('ins-search')?.value || '').trim().toLowerCase();
+      const filter = document.getElementById('ins-filter')?.value || 'all';
+      const monthLabel = document.getElementById('ins-month-label');
+      if (monthLabel) monthLabel.value = (typeof payrollMonthKey === 'function') ? payrollMonthKey() : '';
+      let list = (state.employees || []).slice();
+      if (q) {
+        list = list.filter(e => String(e.name || '').toLowerCase().includes(q) || String(e.code || '').toLowerCase().includes(q));
+      }
+      if (filter === 'on') list = list.filter(e => insOnOf(e, P));
+      if (filter === 'off') list = list.filter(e => !insOnOf(e, P));
+      let tBase = 0, tEmp = 0, tEmpr = 0, nOn = 0;
+      body.innerHTML = list.length ? list.map(e => {
+        const on = insOnOf(e, P);
+        const base = on ? insurableWageOf(e, P) : 0;
+        const empShare = Math.round(base * P.insEmp / 100);
+        const emprShare = Math.round(base * P.insEmpr / 100);
+        if (on) { nOn++; tBase += base; tEmp += empShare; tEmpr += emprShare; }
+        return '<tr>' +
+          '<td><strong>' + e.code + '</strong></td>' +
+          '<td>' + e.name + '</td>' +
+          '<td>' + (e.dept || '-') + '</td>' +
+          '<td><label class="emp-check"><input type="checkbox" data-ins-id="' + e.id + '"' + (on ? ' checked' : '') + ' /> ' + (on ? 'مؤمن' : 'غير مؤمن') + '</label></td>' +
+          '<td>' + (on ? fmt(base) : '-') + '</td>' +
+          '<td>' + (on ? fmt(empShare) : '-') + '</td>' +
+          '<td>' + (on ? fmt(emprShare) : '-') + '</td>' +
+          '<td>' + (on ? (insDeductTickOf(e) ? '<span class="badge badge-green">متخصم</span>' : '<span class="badge badge-warn">مش متخصم</span>') : '-') + '</td>' +
+          '<td>' + (e.insNo || '-') + '</td>' +
+          '</tr>';
+      }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--muted)">لا يوجد أعضاء مطابقين.</td></tr>';
+      Array.prototype.forEach.call(body.querySelectorAll('input[data-ins-id]'), cb => {
+        cb.addEventListener('change', () => toggleEmpInsurance(cb.getAttribute('data-ins-id')));
+      });
+      const foot = document.getElementById('ins-foot');
+      if (foot) {
+        foot.innerHTML = '<tr><th colspan="3">الإجمالي — ' + nOn + ' مؤمن عليهم من ' + list.length + '</th><th>-</th><th>' +
+          fmt(tBase) + '</th><th>' + fmt(tEmp) + '</th><th>' + fmt(tEmpr) + '</th><th>-</th><th>-</th></tr>';
+      }
+      const kpis = document.getElementById('ins-kpis');
+      if (kpis) {
+        kpis.innerHTML =
+          '<div class="kpi-card"><div class="kpi-title">مؤمن عليهم</div><div class="kpi-value">' + nOn + ' من ' + list.length + '</div></div>' +
+          '<div class="kpi-card warn"><div class="kpi-title">حصة العامل (' + P.insEmp + '%)</div><div class="kpi-value">' + fmt(tEmp) + '</div></div>' +
+          '<div class="kpi-card teal"><div class="kpi-title">حصة الشركة (' + P.insEmpr + '%)</div><div class="kpi-value">' + fmt(tEmpr) + '</div></div>' +
+          '<div class="kpi-card"><div class="kpi-title">إجمالي التأمينات</div><div class="kpi-value">' + fmt(tEmp + tEmpr) + '</div></div>';
+      }
+      const note = document.getElementById('ins-note');
+      if (note) {
+        note.textContent = 'الحصص محسوبة على الأجر التأميني لكل عضو: ' + P.insEmp + '% على العامل و' + P.insEmpr +
+          '% على الشركة، والحد الأدنى ' + fmt(P.insMin) + ' والأقصى ' + fmt(P.insCap) +
+          (P.insOnAllow ? ' والبدلات داخلة في الأجر التأميني' : ' والبدلات مش داخلة في الأجر التأميني') +
+          '. التفعيل هنا أو من ملف العضو بيسجّل العضو مؤمن عليه ويحسب حصته وحصة الشركة، لكن الخصم في المرتب مش بيحصل لوحده: لازم تعلم «خصم تأمينات» على صف العضو في تبويب الرواتب، وده اختيار شهري لكل عضو.';
+      }
+    }
+
     function insurableWageOf(e, P) {
       P = P || getPolicy();
       const basic = Math.max(0, Number(e.basic || 0));
@@ -2541,8 +2679,9 @@
       const leave = leaveMonthImpact(e, P);
       const loanDed = Math.round(getActiveLoanDeductionForEmp(e.code, e.name));
       const insOn = (e.insOn === undefined || e.insOn === null) ? P.insEnabled : !!e.insOn;
+      const insDeductOn = insOn && !!((state.insDeduct || {})[payrollMonthKey()] || {})[String(e.code)];
       const insBase = insOn ? insurableWageOf(e, P) : 0;
-      const insurance = insOn ? Math.round(insBase * P.insEmp / 100) : 0;
+      const insurance = insDeductOn ? Math.round(insBase * P.insEmp / 100) : 0;
       const employerInsurance = insOn ? Math.round(insBase * P.insEmpr / 100) : 0;
       const tax = Math.round(Math.max(0, Number(e.tax || 0)));
       const loads = Math.round(Math.max(0, Number(e.loads || 0)));
@@ -2556,7 +2695,7 @@
       return {
         dayRate, hourRate, absentDays, absentDed, lateHours, lateDed, dedTime,
         overtimePay, penaltyDays, penaltyDayDed, otherDed, penaltyDed,
-        leave, loanDed, insBase, insurance, employerInsurance, insOn, tax, loads, loans2, fund, extraDed,
+        leave, loanDed, insBase, insurance, employerInsurance, insOn, insDeductOn, tax, loads, loans2, fund, extraDed,
         gross, totalDed, net
       };
     }
@@ -2965,6 +3104,7 @@
         attendance: 'الحضور والانصراف بالبصمة',
         leave: 'الإجازات والأرصدة والعطلات الرسمية',
         payroll: 'الرواتب وتحليل المرتبات',
+        insurance: 'التأمينات',
         loans: 'نظام السلف والخصومات',
         penalties: 'الجزاءات',
         evaluations: 'تقييمات الأداء',
@@ -3025,6 +3165,7 @@
       populateJobTitleSelects(document.getElementById('emp-role')?.value);
       populateEmpSelects();
       if (typeof syncLeaveAccruals === 'function') { try { syncLeaveAccruals(); } catch (err) {} }
+      if (typeof renderInsuranceTab === 'function') { try { renderInsuranceTab(); } catch (err) {} }
       if (typeof wireEmpLeaveBox === 'function') wireEmpLeaveBox();
 
       const currUser = state.users.find(u => u.username === state.activeUsername) || state.users[0] || { username: 'admin', role: 'مدير نظام' };
@@ -3212,11 +3353,12 @@
           <td style="color:var(--danger)">${fmt(p.penaltyDed)}</td>
           <td style="color:var(--danger)">${fmt(p.leave.unpaidDed + p.leave.sickDed)}</td>
           <td style="color:var(--warn)">${fmt(p.loanDed)}</td>
+          <td class="no-print"><label class="emp-check"><input type="checkbox" data-insded-id="${e.id}" ${p.insDeductOn ? 'checked' : ''} ${p.insOn ? '' : 'disabled'} /> ${p.insOn ? '' : 'غير مؤمن'}</label></td>
           <td>${fmt(p.insurance)}</td>
           <td style="color:var(--blue);font-weight:800">${fmt(p.net)}</td>
           <td class="no-print"><button type="button" class="btn btn-blue" onclick="openPayslip(${e.id})">قسيمة</button></td>
         </tr>`;
-      }).join('') : '<tr><td colspan="15" style="text-align:center;color:var(--muted)">سيظهر بيان الرواتب فور إضافة أعضاء نشطين.</td></tr>';
+      }).join('') : '<tr><td colspan="16" style="text-align:center;color:var(--muted)">سيظهر بيان الرواتب فور إضافة أعضاء نشطين.</td></tr>';
 
       document.getElementById('pay-sum-basic').textContent = fmt(sBasic);
       document.getElementById('pay-sum-extras').textContent = fmt(sExtras);
@@ -3224,7 +3366,7 @@
       document.getElementById('pay-avg-net').textContent = fmt(activeEmps.length ? Math.round(sNet / activeEmps.length) : 0);
       const emprEl = document.getElementById('pay-empr-ins');
       if (emprEl) emprEl.textContent = fmt(sEmprIns);
-      document.getElementById('pay-table-foot').innerHTML = `<tr><td colspan="3">الإجمالي العام (${getPolicy().workDays} يوم عمل — ${payrollMonthKey()})</td><td>${fmt(sBasic)}</td><td colspan="9"></td><td style="color:var(--blue)">${fmt(sNet)}</td><td class="no-print"></td></tr>`;
+      document.getElementById('pay-table-foot').innerHTML = `<tr><td colspan="3">الإجمالي العام (${getPolicy().workDays} يوم عمل — ${payrollMonthKey()})</td><td>${fmt(sBasic)}</td><td colspan="10"></td><td style="color:var(--blue)">${fmt(sNet)}</td><td class="no-print"></td></tr>`;
 
       document.getElementById('loan-table-body').innerHTML = state.loans.length ? state.loans.map(l => `
         <tr>
@@ -5317,6 +5459,13 @@
       document.getElementById('leave-emp-select')?.addEventListener('change', updateLeaveDaysPreview);
       document.getElementById('leave-type')?.addEventListener('change', updateLeaveDaysPreview);
       document.getElementById('leave-search')?.addEventListener('input', renderLeaveModule);
+      document.getElementById('pay-table-body')?.addEventListener('change', function (ev) {
+        const cb = ev.target;
+        if (!cb || !cb.getAttribute || !cb.getAttribute('data-insded-id')) return;
+        toggleInsDeduct(cb.getAttribute('data-insded-id'));
+      });
+      document.getElementById('ins-search')?.addEventListener('input', renderInsuranceTab);
+      document.getElementById('ins-filter')?.addEventListener('change', renderInsuranceTab);
       document.getElementById('btn-clear-leave-search')?.addEventListener('click', () => {
         const el = document.getElementById('leave-search');
         if (el) { el.value = ''; renderLeaveModule(); }
@@ -6838,7 +6987,7 @@
     ded += row('خصومات إدارية', '', p.otherDed);
     ded += row('إجازة بدون أجر', '', p.leave.unpaidDed);
     ded += row('مرضى', '', p.leave.sickDed);
-    if (p.insOn) ded += row('تأمينات العامل', '(' + P.insEmp + '% على ' + money(p.insBase) + ')', p.insurance);
+    if (p.insOn && p.insDeductOn) ded += row('تأمينات العامل', '(' + P.insEmp + '% على ' + money(p.insBase) + ')', p.insurance);
     ded += row('سلف', '', p.loanDed);
     ded += row('تحميلات', '', p.loads);
     ded += row('قروض', '', p.loans2);
@@ -6851,7 +7000,7 @@
     var sum = '<div>أيام العمل: <b>' + workedDays + ' / ' + P.workDays + '</b></div>'
       + '<div>رصيد الإجازات: <b>' + lv.availableDays + ' يوم</b></div>';
     if (p.insOn) {
-      sum += '<div class="ok">التأمينات: <b>مؤمن عليه</b> — حصة الشركة ' + money(p.employerInsurance) + ' ج.م (<i style="font-style:normal;direction:ltr;unicode-bidi:isolate">' + P.insEmpr + '%</i>)</div>';
+      sum += '<div class="ok">التأمينات: <b>مؤمن عليه</b> — حصة الشركة ' + money(p.employerInsurance) + ' ج.م (<i style="font-style:normal;direction:ltr;unicode-bidi:isolate">' + P.insEmpr + '%</i>)' + (p.insDeductOn ? '' : ' — <b>مفيش خصم على العامل الشهر ده</b>') + '</div>';
     }
 
     return '<div class="ps-page" dir="rtl">'
