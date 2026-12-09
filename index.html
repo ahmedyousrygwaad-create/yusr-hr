@@ -4795,8 +4795,8 @@
       .toLowerCase();
   }
 
-  var CODE_AL = ['كودالعضو', 'كودالموظف', 'الكود', 'كود', 'الرقمالوظيفي', 'رقمالموظف', 'code', 'id', 'employeeno', 'empno', 'employeeid'];
-  var NAME_AL = ['الاسمبالكامل', 'اسمالموظف', 'اسمالعضو', 'الاسم', 'اسم', 'name', 'employee', 'employeename'];
+  var CODE_AL = ['كودالعضو', 'كودالموظف', 'كودالعامل', 'الكود', 'كود', 'الرقمالوظيفي', 'رقمالموظف', 'رقمالبصمه', 'كودالبصمه', 'رقمالعامل', 'code', 'id', 'employeeno', 'empno', 'employeeid', 'acno'];
+  var NAME_AL = ['الاسمبالكامل', 'اسمالموظف', 'اسمالعضو', 'الاسمرباعي', 'اسمالرباعي', 'الاسم', 'اسم', 'name', 'employee', 'employeename'];
 
   var FIELDS = {
     employees: [
@@ -4804,9 +4804,14 @@
       { key: 'name', label: 'الاسم', al: NAME_AL },
       { key: 'phone', label: 'الهاتف', al: ['رقمالهاتف', 'الموبايل', 'الهاتف', 'التليفون', 'الجوال', 'phone', 'mobile', 'tel'] },
       { key: 'dept', label: 'الإدارة', al: ['الادارهالقسم', 'الاداره', 'القسم', 'الاقسام', 'department', 'dept', 'section'] },
-      { key: 'role', label: 'المسمى', al: ['المسميوظيفي', 'المسمي', 'الوظيفه', 'الوظيفة', 'job', 'title', 'position'] },
+      { key: 'role', label: 'المسمى', al: ['المسميوظيفي', 'المسمي', 'الوظيفه', 'الوظيفة', 'الوظيفي', 'وظيفي', 'job', 'title', 'position'] },
       { key: 'basic', label: 'الراتب الأساسي', al: ['الراتبالاساسي', 'الاساسي', 'الراتب', 'basic', 'basicsalary', 'salary'] },
-      { key: 'allow', label: 'البدلات', al: ['البدلاتالثابته', 'البدلات', 'بدلات', 'البدل', 'allowance', 'allowances'] },
+      { key: 'meal', label: 'بدل وجبة', al: ['بدلوجبه', 'بدلوجبة', 'وجبه', 'meal'] },
+      { key: 'transport', label: 'بدل انتقال', al: ['بدلانتقال', 'انتقال', 'مواصلات', 'transport', 'transfer'] },
+      { key: 'loads', label: 'تحميلات', al: ['تحميلات', 'تحميل', 'loads'] },
+      { key: 'loans2', label: 'أقساط قروض', al: ['اقساطقروض', 'اقساط', 'قروض', 'loans'] },
+      { key: 'fund', label: 'صندوق زمالة', al: ['صندوقزماله', 'زماله', 'fund'] },
+      { key: 'allow', label: 'البدلات', al: ['البدلاتالثابته', 'البدلات', 'بدلات', 'allowance', 'allowances'] },
       { key: 'absent', label: 'أيام الغياب', al: ['ايامالغياب', 'الغياب', 'غياب', 'absent', 'absences', 'absentdays'] },
       { key: 'late', label: 'ساعات التأخير', al: ['ساعاتالتاخير', 'التاخير', 'تاخير', 'late', 'latehours'] },
       { key: 'overtime', label: 'ساعات الإضافي', al: ['ساعاتالاضافي', 'الاضافي', 'اضافي', 'overtime', 'ot', 'othours'] },
@@ -4913,16 +4918,35 @@
     return 'employees';
   }
 
+  function sheetLabel() {
+    var s = IMP.sheets && IMP.sheets[IMP.sheetIdx];
+    return s && s.name ? s.name : '-';
+  }
+
+  function sheetPeek(rows) {
+    for (var i = 0; i < Math.min(rows.length, 12); i++) {
+      var cells = (rows[i] || []).map(function (c) { return String(c == null ? '' : c).trim(); }).filter(Boolean);
+      if (cells.length) return 'أول صف فيه بيانات (صف ' + (i + 1) + '): ' + cells.slice(0, 8).join(' ، ') + '.';
+    }
+    return 'الورقة فاضية تمامًا.';
+  }
+
   function buildPreview(rows, kind) {
     if (kind === 'detailed') return buildDetailed(rows);
     var i;
     var headerIdx = findHeaderRow(rows, FIELDS[kind]);
-    if (headerIdx < 0) return { error: 'مش لاقي صف عناوين في الشيت.' };
+    if (headerIdx < 0) {
+      return { error: 'مش لاقي صف عناوين في ورقة «' + sheetLabel() + '». ' + sheetPeek(rows) +
+        ' جرّب تختار ورقة تانية من قائمة «الورقة» فوق، أو اتأكد إن العناوين مكتوبة في أول 20 صف.' };
+    }
     var headers = (rows[headerIdx] || []).map(function (h) { return String(h == null ? '' : h).trim(); });
     var fields = FIELDS[kind];
     var map = mapColumns(headers, fields);
     var mapped = fields.filter(function (f) { return map[f.key] !== undefined; });
-    if (!mapped.length) return { error: 'مفيش أي عمود مفهوم في الشيت. العناوين اللي لقيتها: ' + headers.filter(Boolean).slice(0, 12).join(' ، ') };
+    if (!mapped.length) {
+      return { error: 'مفيش أي عمود مفهوم في ورقة «' + sheetLabel() + '». العناوين اللي لقيتها: ' +
+        headers.filter(Boolean).slice(0, 12).join(' ، ') };
+    }
     if (map.code === undefined && map.name === undefined) {
       return { error: 'الشيت مفيش فيه عمود كود ولا اسم، مش هينفع أطابق.' };
     }
@@ -5043,7 +5067,7 @@
       });
     } else {
       p.rows.forEach(function (r) {
-        var numFields = ['basic', 'allow', 'absent', 'late', 'overtime', 'bonus', 'penaltyDays', 'penalty', 'tax', 'leaveOpening'];
+        var numFields = ['basic', 'allow', 'meal', 'transport', 'loads', 'loans2', 'fund', 'absent', 'late', 'overtime', 'bonus', 'penaltyDays', 'penalty', 'tax', 'leaveOpening'];
         var patch = {};
         Object.keys(r).forEach(function (k) { if (k.charAt(0) !== '_') patch[k] = r[k]; });
         numFields.forEach(function (k) {
@@ -5064,6 +5088,8 @@
             code: patch.code, name: patch.name, phone: patch.phone || '-',
             dept: patch.dept || 'الإدارة العليا', role: patch.role || 'عضو',
             basic: patch.basic || 0, allow: patch.allow || 0, penalty: patch.penalty || 0,
+            meal: patch.meal || 0, transport: patch.transport || 0,
+            loads: patch.loads || 0, loans2: patch.loans2 || 0, fund: patch.fund || 0,
             penaltyDays: patch.penaltyDays || 0, hireDate: patch.hireDate || '',
             leaveOpening: patch.leaveOpening || 0, tax: patch.tax || 0,
             status: patch.status || 'نشط',
@@ -5090,17 +5116,30 @@
   function readFile(file) {
     var name = (file.name || '').toLowerCase();
     var reader = new FileReader();
+    if (/\.xls$/.test(name) && !/\.xlsx$/.test(name)) {
+      fb('الملف ده بصيغة .xls القديمة، والبرنامج مش بيقراها. افتحه في إكسل واعمله «حفظ باسم» بصيغة .xlsx أو CSV، وبعدها ارفعه تاني.', true);
+      return;
+    }
     if (/\.xlsx$/.test(name) || /\.xlsm$/.test(name)) {
       reader.onload = function (e) {
         try {
-          IMP.sheets = xlsxSheets(new Uint8Array(e.target.result));
+          var u8 = new Uint8Array(e.target.result);
+          if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
+            fb('الملف ده في الحقيقة .xls قديم (اتسمى .xlsx). افتحه في إكسل واحفظه بصيغة .xlsx أو CSV.', true);
+            return;
+          }
+          IMP.sheets = xlsxSheets(u8);
           IMP.fileName = file.name;
           if (!IMP.sheets.length) { fb('مفيش ورقات في الملف.', true); return; }
           fillSheetSelect();
+          autoPickSheet();
           onSheetChange();
-          fb('اتقرأ الملف: ' + file.name + ' (' + IMP.sheets.length + ' ورقة)', false);
+          var picked = IMP.sheets[IMP.sheetIdx] ? IMP.sheets[IMP.sheetIdx].name : '';
+          fb('اتقرأ الملف: ' + file.name + ' (' + IMP.sheets.length + ' ورقة)' +
+            (IMP.sheets.length > 1 ? ' — بقرا ورقة «' + picked + '»' : ''), false);
         } catch (err) {
-          fb('مش عرفت أقرأ الملف: ' + (err && err.message ? err.message : err), true);
+          fb('مش عرفت أقرأ الملف: ' + (err && err.message ? err.message : err) +
+            ' — لو الملف .xls قديم، احفظه .xlsx أو CSV.', true);
         }
       };
       reader.readAsArrayBuffer(file);
@@ -5135,6 +5174,19 @@
     IMP.sheetIdx = 0;
     var wrap = el('imp-sheet-wrap');
     if (wrap) wrap.style.display = IMP.sheets.length > 1 ? '' : 'none';
+  }
+
+  function autoPickSheet() {
+    if (!IMP.sheets || IMP.sheets.length < 2) return;
+    try {
+      var kind = (IMP.kind && IMP.kind !== 'auto') ? IMP.kind : null;
+      var idx = bestSheetIdx(IMP.sheets, kind);
+      if (idx > 0) {
+        IMP.sheetIdx = idx;
+        var sel = el('imp-sheet');
+        if (sel) sel.value = String(idx);
+      }
+    } catch (e) {}
   }
 
   function onSheetChange() {
@@ -5219,21 +5271,64 @@
     return DAY_MAP[n] || DAY_MAP[n.charAt(0)] || '';
   }
 
+  function headerHits(cells, fields) {
+    var hits = {}, score = 0;
+    fields.forEach(function (f) {
+      var al = f.al.map(norm).filter(function (x) { return !!x; });
+      var hit = false;
+      for (var i = 0; i < cells.length && !hit; i++) {
+        var c = cells[i];
+        if (!c) continue;
+        for (var a = 0; a < al.length; a++) {
+          var al1 = al[a];
+          if (c === al1) { hit = true; break; }
+          if (al1.length >= 5 && c.indexOf(al1) !== -1) { hit = true; break; }
+          if (c.length >= 5 && al1.indexOf(c) !== -1) { hit = true; break; }
+        }
+      }
+      if (hit) { hits[f.key] = 1; score++; }
+    });
+    return { hits: hits, score: score };
+  }
+
   function findHeaderRow(rows, fields) {
-    var best = -1, bestScore = 0;
-    for (var i = 0; i < Math.min(rows.length, 15); i++) {
-      var cells = (rows[i] || []).map(norm);
-      var score = 0;
-      fields.forEach(function (f) {
-        var hit = cells.some(function (c) {
-          if (!c) return false;
-          return f.al.some(function (a) { return norm(a) === c; });
-        });
-        if (hit) score++;
-      });
-      if (score > bestScore) { bestScore = score; best = i; }
+    var best = -1, bestScore = 0, bestHits = null;
+    var limit = Math.min(rows.length, 20);
+    for (var i = 0; i < limit; i++) {
+      var cells = (rows[i] || []).map(norm).filter(function (c) { return !!c; });
+      if (!cells.length) continue;
+      var r = headerHits(cells, fields);
+      var bonus = (r.hits.code || r.hits.name) ? 1 : 0;
+      if (cells.some(function (c) { return c.indexOf('الرقمالقومي') !== -1 || c.indexOf('رقمالبصمه') !== -1; })) bonus += 1;
+      var total = r.score + bonus;
+      if (total > bestScore) { bestScore = total; best = i; bestHits = r.hits; }
     }
-    return bestScore >= 2 ? best : -1;
+    if (best < 0) return -1;
+    if (bestHits && (bestHits.code || bestHits.name) && bestScore >= 2) return best;
+    return bestScore >= 3 ? best : -1;
+  }
+
+  function bestSheetIdx(sheets, kind) {
+    var bestIdx = 0, bestScore = -1;
+    for (var i = 0; i < sheets.length; i++) {
+      var rows = (sheets[i] && sheets[i].rows) || [];
+      var k = kind;
+      if (!k || k === 'auto') { try { k = detectKind(rows); } catch (e) { k = 'employees'; } }
+      var fields = (k === 'detailed') ? DETAIL_FIELDS : (FIELDS[k] || FIELDS.employees);
+      var hi = findHeaderRow(rows, fields);
+      var score = 0;
+      if (hi >= 0) {
+        var cells = (rows[hi] || []).map(norm).filter(function (c) { return !!c; });
+        score = 10 + headerHits(cells, fields).score;
+      }
+      var dataRows = 0;
+      for (var r = hi + 1; r < rows.length && dataRows < 200; r++) {
+        if ((rows[r] || []).some(function (c) { return String(c || '').trim() !== ''; })) dataRows++;
+      }
+      score += Math.min(dataRows, 100) / 200;
+      if (score > bestScore) { bestScore = score; bestIdx = i; }
+    }
+    return bestIdx;
   }
 
   function periodMonth() {
