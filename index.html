@@ -6043,63 +6043,90 @@
   'use strict';
 
   var PS_CSS = ''
-    + '.ps-page{width:210mm;min-height:297mm;box-sizing:border-box;padding:14mm;background:#fff;color:#0f172a;'
-    + 'display:flex;flex-direction:column;gap:10px;direction:rtl;font-size:13px;line-height:1.6}'
-    + '.ps-head{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px solid #1e3a8a;padding-bottom:12px}'
-    + '.ps-brand{display:flex;align-items:center;gap:12px}'
-    + '.ps-logo{width:54px;height:54px;border-radius:14px;background:#1e3a8a;color:#fff;display:flex;align-items:center;'
-    + 'justify-content:center;font-weight:800;font-size:19px;letter-spacing:1px}'
-    + '.ps-org-name{font-size:20px;font-weight:800;color:#1e3a8a;line-height:1.3}'
-    + '.ps-org-sub{font-size:12px;color:#64748b}'
-    + '.ps-meta{text-align:left;font-size:12px;color:#475569;line-height:1.9}'
-    + '.ps-meta b{color:#0f172a;direction:ltr;unicode-bidi:isolate;display:inline-block}'
-    + '.ps-emp{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;background:#f8fafc;border:1px solid #e2e8f0;'
-    + 'border-radius:10px;padding:11px 15px}'
-    + '.ps-emp>div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #e2e8f0;padding-bottom:4px}'
-    + '.ps-emp span{color:#64748b;font-size:12px}'
-    + '.ps-emp b{font-weight:700;font-size:12.5px}'
-    + '.ps-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}'
-    + '.ps-col{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}'
-    + '.ps-col-head{background:#1e3a8a;color:#fff;font-weight:800;font-size:13px;padding:8px 12px}'
+    + '@page{size:A4 portrait;margin:0}'
+    + '.ps-page{width:210mm;min-height:297mm;box-sizing:border-box;padding:12mm 13mm;background:#fff;color:#0f172a;'
+    + 'display:flex;flex-direction:column;gap:9px;direction:rtl;font-family:"Segoe UI","Tahoma","Arial",sans-serif;'
+    + 'font-size:14px;line-height:1.55}'
+    /* header band */
+    + '.ps-band{display:flex;align-items:center;justify-content:space-between;gap:16px;'
+    + 'background:linear-gradient(135deg,#0f2f6b,#1d4ed8);color:#fff;border-radius:14px;padding:14px 20px}'
+    + '.ps-brand{display:flex;align-items:center;gap:14px}'
+    + '.ps-logo{width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);'
+    + 'display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;letter-spacing:1px}'
+    + '.ps-org-name{font-size:22px;font-weight:800;line-height:1.35}'
+    + '.ps-org-sub{font-size:13.5px;color:#dbeafe;font-weight:700}'
+    + '.ps-month{text-align:left;line-height:1.5}'
+    + '.ps-month .cap{font-size:13.5px;color:#dbeafe;font-weight:700}'
+    + '.ps-month .val{font-size:24px;font-weight:800;letter-spacing:.5px;direction:ltr;unicode-bidi:isolate;display:block}'
+    + '.ps-month .rng{font-size:13.5px;color:#e0e7ff}'
+    + '.ps-month .rng i{font-style:normal;direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:800}'
+    /* employee strip */
+    + '.ps-strip{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;background:#f8fafc;border:1px solid #dbe3ee;border-radius:12px;padding:10px 16px}'
+    + '.ps-strip>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #e8eef7}'
+    + '.ps-strip>div:nth-child(3),.ps-strip>div:nth-child(4){border-bottom:0}'
+    + '.ps-strip span{color:#5b6b82;font-size:13.5px;font-weight:700}'
+    + '.ps-strip b{font-weight:800;font-size:15px;color:#0f172a}'
+    /* two columns */
+    + '.ps-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}'
+    + '.ps-col{border:1px solid #dbe3ee;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#fff}'
+    + '.ps-col-head{background:#1d4ed8;color:#fff;font-weight:800;font-size:14.5px;padding:9px 14px;letter-spacing:.2px}'
     + '.ps-col.neg .ps-col-head{background:#b91c1c}'
-    + '.ps-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 12px;'
-    + 'border-bottom:1px dashed #eef2f7;font-size:12.5px}'
-    + '.ps-row .lbl{color:#334155}'
-    + '.ps-row .hint{color:#94a3b8;font-size:11px}'
-    + '.ps-amt{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;font-weight:700;color:#0f172a}'
-    + '.ps-row.zero .ps-amt{color:#94a3b8;font-weight:600}'
-    + '.ps-col-total{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;padding:9px 12px;'
-    + 'background:#eff6ff;font-weight:800;color:#1e3a8a;font-size:13px}'
-    + '.ps-col.neg .ps-col-total{background:#fef2f2;color:#b91c1c}'
-    + '.ps-net{display:flex;justify-content:space-between;align-items:center;background:#0d9488;color:#fff;'
-    + 'border-radius:12px;padding:14px 20px;font-size:15px;font-weight:800}'
-    + '.ps-net b{font-size:25px;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}'
-    + '.ps-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#475569}'
-    + '.ps-foot div{background:#f1f5f9;border-radius:8px;padding:7px 12px}'
-    + '.ps-foot b{color:#0f172a;direction:ltr;unicode-bidi:isolate;display:inline-block}'
-    + '.ps-sign{display:flex;gap:26px;margin-top:auto;padding-top:16px;font-size:11.5px;color:#64748b}'
-    + '.ps-sign div{flex:1;border-top:1px solid #cbd5e1;padding-top:6px;text-align:center}'
+    + '.ps-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 14px;'
+    + 'border-bottom:1px dashed #e8eef7;font-size:14px}'
+    + '.ps-row:last-child{border-bottom:0}'
+    + '.ps-row .lbl{color:#334155;font-weight:600}'
+    + '.ps-row .hint{color:#7c8aa0;font-size:13.5px;font-weight:600}'
+    + '.ps-row .hint i{font-style:normal;direction:ltr;unicode-bidi:isolate;display:inline-block}'
+    + '.ps-amt{min-width:112px;text-align:right;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;'
+    + 'font-weight:800;font-size:15px;color:#0f172a;white-space:nowrap}'
+    + '.ps-row.zero .ps-amt{color:#a8b3c4;font-weight:700}'
+    + '.ps-col-total{margin-top:auto;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:10px 14px;'
+    + 'background:#eff6ff;font-weight:800;color:#1d4ed8;font-size:14.5px;border-top:2px solid #1d4ed8}'
+    + '.ps-col.neg .ps-col-total{background:#fef2f2;color:#b91c1c;border-top-color:#b91c1c}'
+    /* net band */
+    + '.ps-net{display:flex;align-items:center;justify-content:space-between;gap:18px;border-radius:14px;padding:14px 22px;'
+    + 'background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;box-shadow:0 6px 16px rgba(13,148,136,.22)}'
+    + '.ps-net .lbl{font-size:16px;font-weight:800;line-height:1.4}'
+    + '.ps-net .words{font-size:13.5px;color:#d1fae5;font-weight:700;margin-top:2px}'
+    + '.ps-net .big{font-size:32px;font-weight:800;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;'
+    + 'white-space:nowrap;letter-spacing:.5px}'
+    + '.ps-net .cur{font-size:15px;font-weight:800;color:#d1fae5;margin-inline-start:6px}'
+    /* summary chips */
+    + '.ps-sum{display:flex;flex-wrap:wrap;gap:8px;font-size:13.5px;font-weight:700;color:#334155}'
+    + '.ps-sum div{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:7px 13px}'
+    + '.ps-sum b{color:#0f172a;direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:800}'
+    + '.ps-sum .ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}'
+    + '.ps-sum .ok b{color:#065f46}'
+    /* signatures */
+    + '.ps-sign{display:flex;gap:22px;margin-top:auto;padding-top:18px;font-size:13.5px;color:#5b6b82;font-weight:700}'
+    + '.ps-sign div{flex:1;border-top:1.5px solid #b9c5d6;padding-top:8px;text-align:center}'
     + '.ps-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}'
-    + '.ps-msg{text-align:center;font-size:12px;color:#b91c1c;margin-top:8px}'
+    + '.ps-msg{text-align:center;font-size:13px;color:#b91c1c;margin-top:8px}'
+    /* phone: one column, still one page */
     + '@media screen and (max-width:760px){'
-    + ' .ps-page{width:100%;min-height:0;padding:18px 14px;border-radius:12px}'
-    + ' .ps-head{flex-direction:column;align-items:flex-start;gap:10px}'
-    + ' .ps-meta{text-align:right;font-size:10.5px}'
+    + ' .ps-page{width:100%;min-height:0;padding:16px 13px;border-radius:12px;gap:8px;font-size:14px}'
+    + ' .ps-band{flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px}'
+    + ' .ps-month{text-align:right}'
+    + ' .ps-month .val{font-size:21px}'
+    + ' .ps-org-name{font-size:19px}'
+    + ' .ps-strip{grid-template-columns:1fr;padding:8px 14px}'
+    + ' .ps-strip>div:nth-child(3){border-bottom:1px solid #e8eef7}'
     + ' .ps-cols{grid-template-columns:1fr;gap:10px}'
-    + ' .ps-emp{grid-template-columns:1fr}'
-    + ' .ps-net b{font-size:20px}'
+    + ' .ps-net{flex-direction:column;align-items:flex-start;gap:6px;padding:14px 16px}'
+    + ' .ps-net .big{font-size:27px}'
     + ' .ps-actions{flex-direction:column;align-items:stretch;gap:6px}'
     + ' .ps-actions .btn{width:100%}'
     + '}'
     + '#ps-print-root{display:none}'
     + '#modal-body{overflow-x:hidden}'
     + '@media print{'
-    + ' .ps-page{page:payslip;width:210mm;height:auto;min-height:290mm;box-shadow:none;margin:0;padding:12mm 14mm}'
+    + ' .ps-page{width:210mm;height:auto;min-height:275mm;box-shadow:none;margin:0;padding:10mm 12mm;page-break-after:always;'
+    + ' break-after:page}'
+    + ' .ps-page:last-child{page-break-after:auto;break-after:auto}'
     + ' #modal-body{margin:0!important;padding:0!important}'
     + ' body.modal-open .modal-backdrop.open{min-height:0!important;height:auto!important;align-items:flex-start!important;overflow:visible!important}'
     + ' body.modal-open .modal-backdrop.open .modal{min-height:0!important;max-height:none!important;margin:0!important}'
     + ' body.modal-open .modal-backdrop.open .modal{overflow:visible!important}'
-    + ' .ps-page + .ps-page{break-before:page}'
     + ' .ps-actions{display:none!important}'
     + ' body.ps-printing > *:not(#ps-print-root){display:none!important}'
     + ' #ps-print-root{display:block!important;background:#fff}'
@@ -6116,6 +6143,49 @@
 
   function num(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
   function money(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+  /* ---- تفقيط المبلغ بالعربي ---- */
+  var AR_ONES = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة',
+    'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر',
+    'ثمانية عشر', 'تسعة عشر'];
+  var AR_TENS = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  var AR_HUND = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+
+  function under1000(n) {
+    var out = [], h = Math.floor(n / 100), r = n % 100;
+    if (h) out.push(AR_HUND[h]);
+    if (r) {
+      if (r < 20) out.push(AR_ONES[r]);
+      else {
+        var t = Math.floor(r / 10), o = r % 10;
+        out.push(o ? AR_ONES[o] + ' و' + AR_TENS[t] : AR_TENS[t]);
+      }
+    }
+    return out.join(' و');
+  }
+
+  function groupWord(g, scale) {
+    if (!g) return '';
+    if (scale === 0) return under1000(g);
+    var singular = scale === 1 ? 'ألف' : 'مليون';
+    var dual = scale === 1 ? 'ألفان' : 'مليونان';
+    var few = scale === 1 ? 'آلاف' : 'ملايين';
+    if (g === 1) return singular;
+    if (g === 2) return dual;
+    if (g <= 10) return under1000(g) + ' ' + few;
+    return under1000(g) + ' ' + singular;
+  }
+
+  function tafqeet(value) {
+    var n = Math.floor(Math.abs(num(value)));
+    if (!n) return 'صفر جنيه مصري';
+    var groups = [n % 1000, Math.floor(n / 1000) % 1000, Math.floor(n / 1000000) % 1000];
+    var parts = [];
+    for (var i = groups.length - 1; i >= 0; i--) {
+      if (groups[i]) parts.push(groupWord(groups[i], i));
+    }
+    return parts.join(' و');
+  }
 
   function periodStartDay() {
     var v = Number((state.settings || {}).periodStartDay);
@@ -6134,15 +6204,27 @@
     return f(fromDay, fromM, fromY) + ' — ' + f(toDay, toM, toY);
   }
 
+  function isoHint(h) {
+    return String(h || '').replace(/(\d[\d,]*(?:\.\d+)?%?)/g, '<i>$1</i>');
+  }
+
   function row(label, hint, val, cls) {
     var z = num(val) === 0 ? ' zero' : '';
-    return '<div class="ps-row' + z + '"><span class="lbl">' + label +
-      (hint ? ' <span class="hint">' + hint + '</span>' : '') +
+    return '<div class="ps-row' + z + (cls ? ' ' + cls : '') + '"><span class="lbl">' + label +
+      (hint ? ' <span class="hint">' + isoHint(hint) + '</span>' : '') +
       '</span><span class="ps-amt">' + money(val) + '</span></div>';
   }
 
   function fmtSlipDate(d) {
     return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
+  var MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function monthLabel(key) {
+    var s = String(key || '');
+    var y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7));
+    if (!y || !m || m < 1 || m > 12) return s || '-';
+    return MONTH_AR[m - 1] + ' ' + y;
   }
 
   function slipHtml(e) {
@@ -6165,7 +6247,7 @@
     } else {
       earn += row('البدلات', '', allow);
     }
-    earn += row('بدل إضافي', num(e.overtime) ? '(' + num(e.overtime) + ' ساعة × ' + money(Math.round(p.hourRate * 100) / 100) + ' × ' + P.otMult + ')' : '', p.overtimePay);
+    earn += row('بدل إضافي', num(e.overtime) ? '(' + num(e.overtime) + ' ساعة × ' + P.otMult + ')' : '', p.overtimePay);
     earn += row('حوافز', '', bonus);
 
     var ded = '';
@@ -6184,34 +6266,37 @@
 
     var initials = String(P.orgName || 'HR').replace(/^(شركة|مؤسسة)\s+/, '').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('');
 
+    var sum = '<div>أيام العمل: <b>' + workedDays + ' / ' + P.workDays + '</b></div>'
+      + '<div>رصيد الإجازات: <b>' + lv.availableDays + ' يوم</b></div>';
+    if (p.insOn) {
+      sum += '<div class="ok">التأمينات: <b>مؤمن عليه</b> — حصة الشركة ' + money(p.employerInsurance) + ' ج.م (<i style="font-style:normal;direction:ltr;unicode-bidi:isolate">' + P.insEmpr + '%</i>)</div>';
+    }
+
     return '<div class="ps-page" dir="rtl">'
-      + '<div class="ps-head">'
+      + '<div class="ps-band">'
       + '<div class="ps-brand"><div class="ps-logo">' + initials + '</div>'
       + '<div><div class="ps-org-name">' + P.orgName + '</div><div class="ps-org-sub">قسيمة راتب شهرية</div></div></div>'
-      + '<div class="ps-meta">'
-      + '<div>فترة الاحتساب: <b>' + periodRange(monthKey) + '</b></div>'
-      + '<div>شهر الصرف: <b>' + monthKey + '</b></div>'
-      + '<div>تاريخ الإصدار: <b style="direction:ltr;unicode-bidi:isolate">' + fmtSlipDate(new Date()) + '</b></div>'
-      + '</div></div>'
-      + '<div class="ps-emp">'
-      + '<div><span>الاسم</span><b>' + e.name + '</b></div>'
-      + '<div><span>الكود</span><b>' + e.code + '</b></div>'
-      + '<div><span>الوظيفة</span><b>' + (e.role || '-') + '</b></div>'
+      + '<div class="ps-month"><span class="cap">قسيمة راتب شهر</span><span class="val">' + monthLabel(monthKey) + '</span>'
+      + '<span class="rng">فترة الاحتساب من <i>' + periodRange(monthKey).split(' — ')[0] + '</i> إلى <i>' + periodRange(monthKey).split(' — ')[1] + '</i></span></div>'
+      + '</div>'
+      + '<div class="ps-strip">'
+      + '<div><span>اسم الموظف</span><b>' + (e.name || '-') + '</b></div>'
+      + '<div><span>الكود</span><b>' + (e.code || '-') + '</b></div>'
       + '<div><span>الإدارة</span><b>' + (e.dept || '-') + '</b></div>'
+      + '<div><span>الوظيفة</span><b>' + (e.role || '-') + '</b></div>'
       + '</div>'
       + '<div class="ps-cols">'
       + '<div class="ps-col"><div class="ps-col-head">المستحقات</div>' + earn
-      + '<div class="ps-col-total"><span>إجمالي المستحقات</span><span class="ps-amt">' + money(p.gross) + ' ج.م</span></div></div>'
+      + '<div class="ps-col-total"><span>إجمالي المستحقات</span><span class="ps-amt">' + money(p.gross) + '</span></div></div>'
       + '<div class="ps-col neg"><div class="ps-col-head">الاستقطاعات</div>' + ded
-      + '<div class="ps-col-total"><span>إجمالي الاستقطاعات</span><span class="ps-amt">' + money(p.totalDed) + ' ج.م</span></div></div>'
+      + '<div class="ps-col-total"><span>إجمالي الاستقطاعات</span><span class="ps-amt">' + money(p.totalDed) + '</span></div></div>'
       + '</div>'
-      + '<div class="ps-net"><span>الصافي المستحق</span><b>' + money(p.net) + ' ج.م</b></div>'
-      + '<div class="ps-foot">'
-      + '<div>أيام العمل: <b>' + workedDays + ' / ' + P.workDays + '</b></div>'
-      + '<div>رصيد الإجازات: <b>' + lv.availableDays + ' يوم</b></div>'
-      + (p.insOn ? '<div>تأمينات صاحب العمل (' + P.insEmpr + '%): <b>' + money(p.employerInsurance) + ' ج.م</b> على الشركة</div>' : '<div>التأمينات: <b>مش مطبقة على العضو ده</b></div>')
+      + '<div class="ps-net">'
+      + '<div><div class="lbl">الصافي المستحق</div><div class="words">فقط ' + tafqeet(p.net) + ' جنيهًا مصريًا لا غير</div></div>'
+      + '<div><span class="big">' + money(p.net) + '</span><span class="cur">ج.م</span></div>'
       + '</div>'
-      + '<div class="ps-sign"><div>توقيع الموظف</div><div>توقيع الإدارة</div></div>'
+      + '<div class="ps-sum">' + sum + '</div>'
+      + '<div class="ps-sign"><div>توقيع الموظف</div><div>توقيع الإدارة</div><div>الختم</div></div>'
       + '</div>';
   }
 
@@ -6225,7 +6310,7 @@
 
   function widenModal() {
     var m = document.querySelector('.modal');
-    if (m) { m.style.maxWidth = '840px'; m.style.width = '96%'; }
+    if (m) { m.style.maxWidth = '880px'; m.style.width = '96%'; }
     var f = document.querySelector('.modal > .no-print');
     if (f) f.style.display = 'none';
     fitSlips();
@@ -6237,15 +6322,24 @@
     var pages = body.querySelectorAll('.ps-page');
     if (!pages.length) return;
     var avail = body.clientWidth - 2;
+    var modalEl = document.querySelector('.modal');
+    var availH = ((modalEl && modalEl.clientHeight) ? modalEl.clientHeight : body.clientHeight) - 84;
     Array.prototype.forEach.call(pages, function (p) {
       p.style.transform = '';
       p.style.marginBottom = '';
       var w = p.offsetWidth || 794;
-      if (avail > 0 && w > avail) {
-        var k = avail / w;
+      var h = p.offsetHeight || 1123;
+      var k = 1;
+      if (avail > 0 && w > avail) k = avail / w;
+      if (window.innerWidth >= 900 && availH > 200) {
+        var kh = availH / h;
+        if (kh < k) k = kh;
+      }
+      if (k < 0.65) k = 0.65;
+      if (k < 0.999) {
         p.style.transformOrigin = 'top center';
         p.style.transform = 'scale(' + k.toFixed(4) + ')';
-        p.style.marginBottom = (-Math.round(p.offsetHeight * (1 - k))) + 'px';
+        p.style.marginBottom = (-Math.round(h * (1 - k))) + 'px';
       }
     });
   }
@@ -6264,7 +6358,8 @@
   function openPayslip(id) {
     var e = state.employees.find(function (x) { return String(x.id) === String(id); });
     if (!e) return;
-    document.getElementById('modal-body').innerHTML = slipHtml(e) + actionsHtml(false);
+    document.getElementById('modal-body').innerHTML = actionsHtml(false) + slipHtml(e);
+    window.__slipName = 'قسيمة-' + (e.code || e.name || 'payslip') + '-' + ((typeof payrollMonthKey === 'function') ? payrollMonthKey() : '');
     openModal();
     widenModal();
   }
@@ -6272,7 +6367,8 @@
   function openAllPayslips() {
     var emps = state.employees.filter(function (x) { return x.status === 'نشط'; });
     if (!emps.length) { showFeedback('pay-feedback', 'مفيش أعضاء نشطين.', true); return; }
-    document.getElementById('modal-body').innerHTML = emps.map(slipHtml).join('') + actionsHtml(true);
+    document.getElementById('modal-body').innerHTML = actionsHtml(true) + emps.map(slipHtml).join('');
+    window.__slipName = 'قسائم-المرتبات';
     openModal();
     widenModal();
   }
@@ -6285,8 +6381,9 @@
   function downloadSlipPng() {
     var node = document.querySelector('#modal-body .ps-page');
     if (!node) return;
-    var w = Math.round(node.getBoundingClientRect().width) || 794;
-    var h = Math.round(node.getBoundingClientRect().height) || 1123;
+    var rect = node.getBoundingClientRect();
+    var w = Math.round(rect.width) || 794;
+    var h = Math.round(rect.height) || 1123;
     var inner = node.outerHTML;
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">'
       + '<foreignObject width="100%" height="100%">'
@@ -6306,7 +6403,7 @@
         var url = cv.toDataURL('image/png');
         var a = document.createElement('a');
         a.href = url;
-        a.download = 'payslip.png';
+        a.download = (window.__slipName || 'payslip') + '.png';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
