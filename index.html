@@ -455,12 +455,12 @@
     <section id="employees" class="section">
 
     <div class="card" id="import-card">
-      <div class="card-header"><h3>استيراد شيتات Excel / CSV (أعضاء أو بصمات)</h3></div>
+      <div class="card-header"><h3>استيراد شيتات Excel / CSV (أعضاء أو بصمات)</h3><div class="actions"><button type="button" class="btn btn-outline" id="btn-emp-template">تحميل نموذج شيت الأعضاء CSV</button></div></div>
       <div id="imp-feedback" class="feedback-banner"></div>
       <div class="form-grid">
         <div class="form-group">
           <label>الملف (xlsx / csv / txt)</label>
-          <input type="file" id="imp-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" />
+          <input type="file" id="imp-file" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv" />
         </div>
         <div class="form-group">
           <label>نوع الشيت</label>
@@ -2340,7 +2340,7 @@
         return `
         <tr>
           <td><strong>${e.code}</strong></td>
-          <td>${e.name}</td>
+          <td>${e.name}${e.nid ? '<div style="font-size:11px;color:var(--muted)">قومي: ' + e.nid + '</div>' : ''}</td>
           <td>${e.phone}</td>
           <td>${e.dept}</td>
           <td><input type="number" min="0" value="${e.basic}" class="inline-input" style="width:76px" onchange="updEmp(${e.id},'basic',this.value)"></td>
@@ -2455,7 +2455,7 @@
         sUnpaid += p.leave.unpaidDed + p.leave.sickDed;
         return `<tr>
           <td><strong>${e.code}</strong></td>
-          <td>${e.name}</td>
+          <td>${e.name}${e.nid ? '<div style="font-size:11px;color:var(--muted)">قومي: ' + e.nid + '</div>' : ''}</td>
           <td>${e.dept}</td>
           <td>${fmt(e.basic)}</td>
           <td>${fmt(e.allow)}</td>
@@ -4344,10 +4344,10 @@
     }
 
     function downloadAttendanceTemplateCSV() {
-      const headers = ['الكود', 'الاسم', 'التاريخ_الوقت', 'الحالة', 'أيام_حضور', 'أيام_غياب', 'ساعات_إضافي', 'حوافز', 'الموقع', 'أيام_جزاء'];
+      const headers = ['الكود', 'الاسم', 'التاريخ_الوقت', 'الحالة', 'أيام_حضور', 'أيام_غياب', 'ساعات_إضافي', 'حوافز', 'أيام_جزاء'];
       const sample = [
-        ['EMP-01', 'مثال موظف', '2026-12-08 08:30', 'حضور بالبصمة', '26', '0', '2', '300', 'الفرع الرئيسي', '0'],
-        ['EMP-02', 'مثال ثاني', '2026-12-08 09:00', 'يوم غياب', '25', '1', '0', '0', 'فرع الفيوم', '1']
+        ['EMP-01', 'مثال موظف', '2026-12-08 08:30', 'حضور بالبصمة', '26', '0', '2', '300', '0'],
+        ['EMP-02', 'مثال ثاني', '2026-12-08 09:00', 'يوم غياب', '25', '1', '0', '0', '1']
       ];
       downloadCSV('نموذج_شيت_البصمة_يسر_HR.csv', headers, sample);
     }
@@ -4799,13 +4799,14 @@
       .toLowerCase();
   }
 
-  var CODE_AL = ['كودالعضو', 'كودالموظف', 'كودالعامل', 'الكود', 'كود', 'الرقمالوظيفي', 'رقمالموظف', 'رقمالبصمه', 'كودالبصمه', 'رقمالعامل', 'code', 'id', 'employeeno', 'empno', 'employeeid', 'acno'];
+  var CODE_AL = ['كودالعضو', 'كودالموظف', 'كودالعامل', 'الكود', 'كود', 'الرقمالوظيفي', 'رقمالموظف', 'رقمالبصمه', 'كودالبصمه', 'رقمالعامل', 'code', 'id', 'employeeno', 'empno', 'employeeid', 'acno', 'no', 'no.', 'number', 'employeenumber', 'staffno', 'serial'];
   var NAME_AL = ['الاسمبالكامل', 'اسمالموظف', 'اسمالعضو', 'الاسمرباعي', 'اسمالرباعي', 'الاسم', 'اسم', 'name', 'employee', 'employeename'];
 
   var FIELDS = {
     employees: [
       { key: 'code', label: 'الكود', al: CODE_AL },
       { key: 'name', label: 'الاسم', al: NAME_AL },
+      { key: 'nid', label: 'الرقم القومي', al: ['الرقمالقومي', 'الرقمالقومى', 'القومي', 'القومى', 'nationalid', 'nationalnumber', 'idnumber', 'nationalno', 'الرقمالتاميني', 'رقمالتاميني', 'ssn'] },
       { key: 'phone', label: 'الهاتف', al: ['رقمالهاتف', 'الموبايل', 'الهاتف', 'التليفون', 'الجوال', 'phone', 'mobile', 'tel'] },
       { key: 'dept', label: 'الإدارة', al: ['الادارهالقسم', 'الاداره', 'القسم', 'الاقسام', 'department', 'dept', 'section'] },
       { key: 'role', label: 'المسمى', al: ['المسميوظيفي', 'المسمي', 'الوظيفه', 'الوظيفة', 'الوظيفي', 'وظيفي', 'job', 'title', 'position'] },
@@ -4830,7 +4831,8 @@
     attendance: [
       { key: 'code', label: 'الكود', al: CODE_AL },
       { key: 'name', label: 'الاسم', al: NAME_AL },
-      { key: 'date', label: 'التاريخ', al: ['التاريخ', 'تاريخ', 'اليوم', 'date', 'day'] },
+      { key: 'datetime', label: 'التاريخ والوقت', al: ['datetime', 'date/time', 'التاريخوالوقت', 'التاريخوقت', 'تاريخوقت', 'التاريخوالتوقيت', 'timestamp', 'punchtime'] },
+      { key: 'date', label: 'التاريخ', al: ['التاريخ', 'تاريخ', 'date'] },
       { key: 'time', label: 'الوقت', al: ['الوقت', 'وقتالبصمه', 'الساعه', 'time', 'punch'] },
       { key: 'type', label: 'النوع', al: ['نوعالبصمه', 'نوعالحضور', 'الحركه', 'النوع', 'الحاله', 'status', 'type', 'inout', 'direction'] },
       { key: 'location', label: 'الموقع', al: ['الموقع', 'الفرع', 'المكان', 'location', 'branch'] }
@@ -4867,7 +4869,7 @@
     if (/^\d{5}(\.\d+)?$/.test(s)) {
       var n = Number(s);
       if (n > 20000 && n < 80000) {
-        var d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+        var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000);
         return d.toISOString().slice(0, 10);
       }
     }
@@ -4878,6 +4880,29 @@
       return p4(yy) + '-' + p2(mm) + '-' + p2(dd);
     }
     return s;
+  }
+
+  function toTime(v) {
+    if (v == null || v === '') return '';
+    var s = String(v).trim();
+    if (/^\d{5}(\.\d+)?$/.test(s)) {
+      var frac = Number(s) % 1;
+      if (!frac) return '';
+      var secs = Math.round(frac * 86400);
+      return p2(Math.floor(secs / 3600) % 24) + ':' + p2(Math.floor(secs % 3600 / 60)) + ':' + p2(secs % 60);
+    }
+    var m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (m) return p2(+m[1]) + ':' + m[2] + ':' + (m[3] || '00');
+    return '';
+  }
+
+  function splitStamp(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return { date: '', time: '' };
+    if (/^\d{5}(\.\d+)?$/.test(s)) return { date: toDate(s), time: toTime(s) };
+    var sp = s.split(/[ T]+/);
+    if (sp.length > 1) return { date: toDate(sp[0]), time: toTime(sp.slice(1).join(' ')) };
+    return { date: toDate(s), time: toTime(s) };
   }
 
   function num(v) {
@@ -4951,10 +4976,27 @@
       return { error: 'مفيش أي عمود مفهوم في ورقة «' + sheetLabel() + '». العناوين اللي لقيتها: ' +
         headers.filter(Boolean).slice(0, 12).join(' ، ') };
     }
+    if (map.code === undefined && map.name !== undefined) {
+      var numHits = 0, seenCells = 0;
+      for (var z = headerIdx + 1; z < rows.length && seenCells < 25; z++) {
+        var cell = String((rows[z] || [])[map.name] == null ? '' : (rows[z] || [])[map.name]).trim();
+        if (!cell) continue;
+        seenCells++;
+        if (/^\d{2,}$/.test(cell)) numHits++;
+      }
+      if (seenCells && numHits / seenCells >= 0.7) { map.code = map.name; delete map.name; }
+    }
     if (map.code === undefined && map.name === undefined) {
-      return { error: 'الشيت مفيش فيه عمود كود ولا اسم، مش هينفع أطابق.' };
+      return { error: 'الشيت مفيش فيه عمود كود ولا اسم، مش هينفع أطابق. العناوين اللي لقيتها: ' + headers.filter(Boolean).slice(0, 12).join(' ، ') };
+    }
+    if (kind === 'attendance' && map.code === undefined) {
+      return { error: 'مفيش عمود كود واضح في ورقة «' + sheetLabel() + '»، والاسم نصّي مش رقم فمش هعرف أطابقه بالأعضاء. العناوين: ' + headers.filter(Boolean).slice(0, 12).join(' ، ') };
+    }
+    if (kind === 'attendance' && map.datetime === undefined && map.date === undefined && map.time === undefined) {
+      return { error: 'مفيش عمود تاريخ أو وقت في ورقة «' + sheetLabel() + '»، فمفيش بصمات أقدر أسجلها. العناوين: ' + headers.filter(Boolean).slice(0, 12).join(' ، ') };
     }
     var rowsOut = [], flags = [], counts = { add: 0, update: 0, dup: 0, bad: 0 };
+    var punches = [], punchSeen = {};
     var empByCode = {};
     state.employees.forEach(function (e) { empByCode[String(e.code || '').trim().toLowerCase()] = e; });
     var logKeys = {};
@@ -4980,14 +5022,23 @@
           emp = byName || null;
         }
         if (!emp) { counts.bad++; flags.push('سطر ' + line + ': الكود «' + (rec.code || '-') + '» مش موجود في الأعضاء'); continue; }
-        var t = typeOf(rec.type || 'حضور');
-        var dt = toDate(rec.date || '');
-        var tm = rec.time || '';
-        var key = norm(emp.code) + '|' + norm((dt + ' ' + tm).trim()) + '|' + norm(t);
-        if (logKeys[key]) { counts.dup++; flags.push('سطر ' + line + ': حركة مكررة لنفس العضو (' + dt + ' ' + tm + ')'); continue; }
-        logKeys[key] = 1;
-        rowsOut.push({ emp: emp, date: dt, time: tm, type: t, location: rec.location || '' });
-        counts.add++;
+        var stamp = rec.datetime ? splitStamp(rec.datetime) : { date: toDate(rec.date || ''), time: toTime(rec.time || '') || (rec.time || '') };
+        var dt = stamp.date;
+        var tm = stamp.time;
+        if (map.type !== undefined) {
+          var t = typeOf(rec.type || 'حضور');
+          var key = norm(emp.code) + '|' + norm((dt + ' ' + tm).trim()) + '|' + norm(t);
+          if (logKeys[key]) { counts.dup++; flags.push('سطر ' + line + ': حركة مكررة لنفس العضو (' + dt + ' ' + tm + ')'); continue; }
+          logKeys[key] = 1;
+          rowsOut.push({ emp: emp, date: dt, time: tm, type: t, location: rec.location || '' });
+          counts.add++;
+        } else {
+          if (!dt || !tm) { counts.bad++; flags.push('سطر ' + line + ': مفيش تاريخ أو وقت (' + dt + ' ' + tm + ')'); continue; }
+          var pk = norm(emp.code) + '|' + norm(dt) + '|' + norm(tm);
+          if (punchSeen[pk]) { counts.dup++; continue; }
+          punchSeen[pk] = 1;
+          punches.push({ emp: emp, date: dt, time: tm, location: rec.location || '' });
+        }
       } else {
         if (!rec.code) { counts.bad++; flags.push('سطر ' + line + ': مفيش كود'); continue; }
         if (!emp && !rec.name) { counts.bad++; flags.push('سطر ' + line + ': كود جديد من غير اسم'); continue; }
@@ -4996,7 +5047,29 @@
         if (emp) counts.update++; else counts.add++;
       }
     }
-    return { headerIdx: headerIdx, headers: headers, map: map, mapped: mapped, rows: rowsOut, flags: flags, counts: counts, kind: kind };
+    if (kind === 'attendance' && map.type === undefined && punches.length) {
+      var byDay = {}, order = [];
+      punches.forEach(function (p) {
+        var k = norm(p.emp.code) + '|' + p.date;
+        if (!byDay[k]) { byDay[k] = { emp: p.emp, list: [] }; order.push(k); }
+        byDay[k].list.push(p);
+      });
+      order.forEach(function (k) {
+        var g = byDay[k];
+        g.list.sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+        var put = function (p, type) {
+          var key = norm(g.emp.code) + '|' + norm(p.date + ' ' + p.time) + '|' + norm(type);
+          if (logKeys[key]) { counts.dup++; return; }
+          logKeys[key] = 1;
+          rowsOut.push({ emp: g.emp, date: p.date, time: p.time, type: type, location: p.location || '' });
+          counts.add++;
+        };
+        if (g.list.length === 1) put(g.list[0], 'حضور بالبصمة');
+        else { put(g.list[0], 'حضور بالبصمة'); put(g.list[g.list.length - 1], 'انصراف بالبصمة'); }
+      });
+    }
+
+    return { headerIdx: headerIdx, headers: headers, map: map, mapped: mapped, rows: rowsOut, flags: flags, counts: counts, kind: kind, punches: punches.length };
   }
 
   function renderPreview() {
@@ -5082,6 +5155,9 @@
           }
         });
         if (patch.hireDate) patch.hireDate = toDate(patch.hireDate);
+        ['code', 'nid'].forEach(function (k) {
+          if (patch[k] !== undefined && patch[k] !== null && String(patch[k]).trim() !== '') patch[k] = String(patch[k]).trim();
+        });
         if (patch.status && ['نشط', 'موقوف'].indexOf(patch.status) === -1) delete patch.status;
         if (r._emp) {
           Object.keys(patch).forEach(function (k) { r._emp[k] = patch[k]; });
@@ -5096,6 +5172,7 @@
             loads: patch.loads || 0, loans2: patch.loans2 || 0, fund: patch.fund || 0,
             penaltyDays: patch.penaltyDays || 0, hireDate: patch.hireDate || '',
             leaveOpening: patch.leaveOpening || 0, tax: patch.tax || 0,
+            nid: patch.nid || '',
             status: patch.status || 'نشط',
             absent: patch.absent || 0, overtime: patch.overtime || 0, late: patch.late || 0, bonus: patch.bonus || 0
           };
@@ -7116,6 +7193,41 @@
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireSave); else wireSave();
+})();
+
+</script>
+<script>
+
+/* ---------- نموذج شيت الأعضاء CSV ---------- */
+(function () {
+  function csv(rows) {
+    return '\ufeff' + rows.map(function (r) {
+      return r.map(function (c) {
+        var s = String(c == null ? '' : c);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    }).join('\r\n');
+  }
+  function dl(name, rows) {
+    var blob = new Blob([csv(rows)], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function wire() {
+    var b = document.getElementById('btn-emp-template');
+    if (!b) return;
+    b.addEventListener('click', function () {
+      dl('نموذج_شيت_الأعضاء_يسر_HR.csv', [
+        ['الكود', 'الاسم', 'الرقم القومي', 'الإدارة', 'الوظيفة', 'الراتب الأساسي', 'بدل وجبة', 'بدل انتقال', 'البدلات', 'أيام الغياب', 'ساعات الإضافي', 'الحوافز', 'أيام الجزاء'],
+        ['EMP-01', 'مثال موظف', '29001011234567', 'الإدارة العليا', 'محاسب', '6000', '300', '200', '500', '0', '0', '0', '0']
+      ]);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
 
 </script>
