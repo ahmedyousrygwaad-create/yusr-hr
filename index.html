@@ -196,6 +196,13 @@
     .imp-flags ul { margin: 6px 0 0; padding-inline-start: 18px; }
     .imp-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
     .imp-error { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 10px; padding: 10px 14px; font-size: 13px; }
+    .bs-head { font-size: 13px; color: #334155; margin: 10px 0 4px; }
+    .bs-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+    .bs-table th, .bs-table td { border: 1px solid #e2e8f0; padding: 5px 8px; text-align: right; }
+    .bs-table th { background: #eef2ff; color: #1e3a8a; font-weight: 800; }
+    .bs-note { margin-top: 8px; font-size: 12.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 12px; }
+    .bs-note.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .bs-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
     @media (max-width: 900px) {
       body { display: block; }
@@ -482,6 +489,344 @@
     <!-- 2. EMPLOYEES (REFINED ADD + MANUAL ATTENDANCE & SALARY EDITING) -->
     <section id="employees" class="section">
 
+    <div class="card" id="branch-card">
+      <div class="card-header"><h3>استيراد شيت حضور الفروع (دورة 26 ← 25)</h3></div>
+      <div id="bs-feedback" class="feedback-banner"></div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>ملف الشيت (xlsx / xlsm / xls)</label>
+          <input type="file" id="bs-file" accept=".xlsx,.xlsm,.xls" />
+        </div>
+      </div>
+      <div id="bs-summary"></div>
+      <div class="bs-actions">
+        <button type="button" class="btn btn-primary" id="bs-apply" disabled>استيراد البيانات</button>
+        <button type="button" class="btn btn-outline" id="bs-view">عرض شيت الشهر</button>
+        <button type="button" class="btn btn-outline" id="bs-clear">مسح شيت الشهر</button>
+      </div>
+      <script>
+/* ---------- استيراد شيت حضور الفروع (دورة 26 -> 25) ---------- */
+(function () {
+  'use strict';
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function txt(v) { return v == null ? '' : String(v).trim(); }
+  function norm(s) {
+    return txt(s).replace(/\u0640/g, '').replace(/[إأآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, '').toLowerCase();
+  }
+  function isDayHeader(v) {
+    if (typeof v === 'number') return v >= 1 && v <= 31 && Math.floor(v) === v;
+    var s = txt(v);
+    return /^\d{1,2}$/.test(s) && +s >= 1 && +s <= 31;
+  }
+  function dayNum(v) { return typeof v === 'number' ? v : Number(txt(v)); }
+  function serialToISO(n) {
+    var d = new Date(Math.round((n - 25569) * 86400000));
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function looksSerial(v) {
+    if (typeof v === 'number') return v > 20000 && v < 60000;
+    var s = txt(v);
+    return /^\d{4,5}$/.test(s) && +s > 20000 && +s < 60000;
+  }
+  function toISO(v) {
+    if (v == null || v === '') return '';
+    if (v instanceof Date) return v.getFullYear() + '-' + p2(v.getMonth() + 1) + '-' + p2(v.getDate());
+    if (looksSerial(v)) return serialToISO(+txt(v));
+    var s = txt(v);
+    var m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) { var y = +m[3]; if (y < 100) y += (y > 30 ? 1900 : 2000); return y + '-' + p2(+m[2]) + '-' + p2(+m[1]); }
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + '-' + p2(+m[2]) + '-' + p2(+m[3]);
+    return '';
+  }
+  function dateForDay(monthKey, day) {
+    var y = +String(monthKey).slice(0, 4), m = +String(monthKey).slice(5, 7);
+    if (!y || !m) return '';
+    if (day >= 26) {
+      var pm = m - 1, py = y;
+      if (pm < 1) { pm = 12; py -= 1; }
+      return py + '-' + p2(pm) + '-' + p2(day);
+    }
+    return y + '-' + p2(m) + '-' + p2(day);
+  }
+  function money(n) { return Number(n || 0).toLocaleString('en-US'); }
+  var STATUS_WORDS = ['نشط', 'موقوف', 'غير نشط', 'مقال', 'استقاله', 'منتهي', 'مفصول'];
+
+  function parseSheet(name, rows) {
+    var hIdx = -1, hdr = null, r, i;
+    for (r = 0; r < Math.min(rows.length, 8); r++) {
+      var row = rows[r] || [];
+      for (i = 0; i < row.length; i++) {
+        if (norm(row[i]) === 'الكود') { hIdx = r; hdr = row; break; }
+      }
+      if (hIdx >= 0) break;
+    }
+    if (hIdx < 0) return { name: name, ok: false, reason: 'مفيش عمود الكود في أول 8 صفوف' };
+    var dayCols = [], counters = {}, codeCol = -1, statusCol = -1, advCol = -1, noteCol = -1;
+    for (i = 0; i < hdr.length; i++) {
+      var h = hdr[i], n = norm(h);
+      if (!n) continue;
+      if (n === 'الكود') { codeCol = i; continue; }
+      if (isDayHeader(h)) { dayCols.push({ i: i, day: dayNum(h) }); continue; }
+      if (n === 'p' || n === 'o' || n === 'x' || n === 's') { if (counters[n] === undefined) counters[n] = i; continue; }
+      if (n.indexOf('السلف') === 0 || n === 'سلفه') { advCol = i; continue; }
+      if (n.indexOf('ملاحظ') === 0) { noteCol = i; continue; }
+    }
+    if (codeCol < 0) return { name: name, ok: false, reason: 'مفيش عمود كود' };
+    if (dayCols.length < 20) return { name: name, ok: false, reason: 'مفيش أعمدة أيام (26 -> 25) كفاية' };
+    if (counters.p === undefined) return { name: name, ok: false, reason: 'مفيش عمود عدّاد p بعد الأيام' };
+    var firstDay = dayCols[0].i;
+    var ident = [];
+    for (i = codeCol + 1; i < firstDay; i++) ident.push(i);
+    var nameCol = -1;
+    ident.forEach(function (j) { if (nameCol < 0 && /^(الاسم|الاس)/.test(norm(hdr[j]))) nameCol = j; });
+    if (nameCol < 0 && ident.length) nameCol = ident[0];
+    var hireCol = -1;
+    ident.forEach(function (j) {
+      if (hireCol >= 0 || j === nameCol) return;
+      var dates = 0, nonEmpty = 0;
+      for (var rr = hIdx + 1; rr < Math.min(rows.length, hIdx + 40); rr++) {
+        var v = (rows[rr] || [])[j];
+        if (v == null || v === '') continue;
+        nonEmpty++;
+        if (looksSerial(v) || v instanceof Date ||
+            /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(txt(v))) dates++;
+      }
+      if (nonEmpty && dates / nonEmpty >= 0.6) hireCol = j;
+    });
+    var rest = ident.filter(function (j) { return j !== nameCol && j !== hireCol; });
+    var roleCol = -1, deptCol = -1;
+    rest.forEach(function (j) {
+      var nn = norm(hdr[j]);
+      if (roleCol < 0 && nn.indexOf('الوظيف') === 0) { roleCol = j; return; }
+      if (deptCol < 0 && (nn.indexOf('الادار') === 0 || nn.indexOf('الفرع') >= 0)) deptCol = j;
+    });
+    if (roleCol < 0) { for (var k = 0; k < rest.length; k++) { if (rest[k] !== deptCol) { roleCol = rest[k]; break; } } }
+    if (deptCol < 0) { for (var k2 = 0; k2 < rest.length; k2++) { if (rest[k2] !== roleCol) { deptCol = rest[k2]; break; } } }
+    for (i = 0; i < codeCol; i++) { if (norm(hdr[i]) === norm('حالة العمل')) statusCol = i; }
+
+    var emps = [], unknownAll = {}, totals = { p: 0, o: 0, x: 0, s: 0, advance: 0, unknown: 0, skipped: 0 };
+    for (r = hIdx + 1; r < rows.length; r++) {
+      var rw = rows[r] || [];
+      var code = txt(rw[codeCol]);
+      if (!code || norm(code) === 'الكود') continue;
+      var nm = txt(nameCol >= 0 ? rw[nameCol] : '');
+      if (!nm) { totals.skipped++; continue; }
+      var rec = {
+        code: code, name: nm,
+        role: roleCol >= 0 ? txt(rw[roleCol]) : '',
+        dept: deptCol >= 0 ? txt(rw[deptCol]) : '',
+        hire: hireCol >= 0 ? toISO(rw[hireCol]) : '',
+        status: '', marks: {}, p: 0, o: 0, x: 0, s: 0, unknown: {}, advance: 0, advanceText: '', notes: ''
+      };
+      var st = statusCol >= 0 ? txt(rw[statusCol]) : '';
+      if (st && STATUS_WORDS.some(function (w) { return norm(st).indexOf(norm(w)) === 0; })) rec.status = st;
+      for (var di = 0; di < dayCols.length; di++) {
+        var dc = dayCols[di];
+        var cell = txt(rw[dc.i]);
+        if (!cell) continue;
+        var low = cell.toLowerCase();
+        if (low === 'p' || low === 'o' || low === 'x' || low === 's') {
+          rec.marks[dateForDay(window.__bsMonth || '', dc.day)] = low;
+          rec[low] += 1;
+          totals[low] += 1;
+        } else {
+          rec.unknown[cell] = (rec.unknown[cell] || 0) + 1;
+          unknownAll[cell] = (unknownAll[cell] || 0) + 1;
+          totals.unknown++;
+        }
+      }
+      if (advCol >= 0) {
+        var av = rw[advCol];
+        if (typeof av === 'number') { rec.advance = av; totals.advance += av; }
+        else if (/^\d+(?:\.\d+)?$/.test(txt(av))) { rec.advance = Number(txt(av)); totals.advance += rec.advance; }
+        else if (txt(av)) rec.advanceText = txt(av);
+      }
+      if (noteCol >= 0 && txt(rw[noteCol])) rec.notes = txt(rw[noteCol]);
+      emps.push(rec);
+    }
+    return { name: name, ok: true, headerIdx: hIdx, dayCount: dayCols.length, counters: counters,
+      cols: { code: codeCol, name: nameCol, role: roleCol, dept: deptCol, hire: hireCol, status: statusCol, advance: advCol },
+      emps: emps, unknown: unknownAll, totals: totals };
+  }
+
+  function parseWorkbook(sheets, fileName, monthKey) {
+    window.__bsMonth = monthKey;
+    var out = { ok: false, fileName: fileName, month: monthKey, sheets: [], errors: [], employees: 0,
+      totals: { p: 0, o: 0, x: 0, s: 0, advance: 0, unknown: 0, skipped: 0 }, unknown: {} };
+    for (var si = 0; si < sheets.length; si++) {
+      var sh = sheets[si];
+      var res = parseSheet(sh.name, sh.rows || []);
+      if (!res.ok) { out.errors.push({ name: sh.name, reason: res.reason }); continue; }
+      if (!res.emps.length) { out.errors.push({ name: sh.name, reason: 'مفيش صفوف فيها كود واسم' }); continue; }
+      out.sheets.push(res);
+      out.employees += res.emps.length;
+      ['p', 'o', 'x', 's', 'advance', 'unknown', 'skipped'].forEach(function (kk) { out.totals[kk] += res.totals[kk]; });
+      Object.keys(res.unknown).forEach(function (kk) { out.unknown[kk] = (out.unknown[kk] || 0) + res.unknown[kk]; });
+    }
+    out.ok = out.sheets.length > 0;
+    return out;
+  }
+
+  function el(id) { return document.getElementById(id); }
+  function fb(msg, isErr) {
+    var box = el('bs-feedback');
+    if (!box) return;
+    box.textContent = msg;
+    box.className = 'feedback-banner' + (isErr ? ' error' : ' success');
+    box.style.display = 'block';
+  }
+
+  function renderSummary(p) {
+    var box = el('bs-summary');
+    if (!box) return;
+    if (!p) { box.innerHTML = ''; return; }
+    var html = '<div class="bs-head">الملف: <b>' + (p.fileName || '-') + '</b> — الشهر: <b>' + (p.month || '-') +
+      '</b> — الفروع: <b>' + p.sheets.length + '</b> — الموظفين: <b>' + p.employees + '</b></div>';
+    html += '<table class="bs-table"><thead><tr><th>الفرع (الورقة)</th><th>موظفين</th><th>p</th><th>o</th><th>x</th><th>s</th>' +
+      '<th>السلف</th><th>خلايا نصية</th></tr></thead><tbody>';
+    p.sheets.forEach(function (s) {
+      html += '<tr><td>' + s.name + '</td><td>' + s.emps.length + '</td><td>' + s.totals.p + '</td><td>' + s.totals.o +
+        '</td><td>' + s.totals.x + '</td><td>' + s.totals.s + '</td><td>' + money(s.totals.advance) + '</td><td>' +
+        s.totals.unknown + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    var un = Object.keys(p.unknown);
+    if (un.length) {
+      html += '<div class="bs-note"><b>خلايا فيها نص مش علامة (اتسجلت كما هي ومش داخلة في الحضور):</b> ' +
+        un.map(function (k) { return '«' + k + '» (' + p.unknown[k] + ')'; }).slice(0, 14).join(' ، ') + '</div>';
+    }
+    if (p.errors.length) {
+      html += '<div class="bs-note warn"><b>ورقات اتخطت:</b> ' +
+        p.errors.map(function (e) { return '«' + e.name + '» (' + e.reason + ')'; }).join(' ، ') + '</div>';
+    }
+    box.innerHTML = html;
+    var btn = el('bs-apply');
+    if (btn) btn.disabled = !p.ok;
+  }
+
+  function applyParsed() {
+    var p = window.__bsParsed;
+    if (!p || !p.ok) { fb('مفيش ملف متقرأ للاستيراد.', true); return; }
+    var month = p.month;
+    if (!state.attSheet) state.attSheet = {};
+    var added = 0, updated = 0, same = 0, rows = [];
+    p.sheets.forEach(function (sh) {
+      sh.emps.forEach(function (rec) {
+        var key = rec.code.toLowerCase();
+        var emp = (state.employees || []).filter(function (e) { return txt(e.code).toLowerCase() === key; })[0];
+        if (emp) {
+          var changed = false;
+          if (rec.name && emp.name !== rec.name) { emp.name = rec.name; changed = true; }
+          if (rec.role && emp.role !== rec.role) { emp.role = rec.role; changed = true; }
+          if (rec.dept && emp.dept !== rec.dept) { emp.dept = rec.dept; changed = true; }
+          if (rec.hire && emp.hireDate !== rec.hire) { emp.hireDate = rec.hire; changed = true; }
+          if (rec.status && emp.status !== rec.status) { emp.status = rec.status; emp.active = (rec.status === 'نشط'); changed = true; }
+          if (changed) updated++; else same++;
+        } else {
+          var base = {
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            code: rec.code, name: rec.name, phone: '-',
+            dept: rec.dept || sh.name, role: rec.role || 'عضو',
+            basic: 0, allow: 0, penalty: 0, meal: 0, transport: 0,
+            loads: 0, loans2: 0, fund: 0, penaltyDays: 0,
+            hireDate: rec.hire || '', leaveOpening: 0, tax: 0, nid: '',
+            status: rec.status || 'نشط', absent: 0, overtime: 0, late: 0, bonus: 0,
+            active: (rec.status || 'نشط') === 'نشط', docs: {}
+          };
+          if (base.dept && state.departments && !state.departments.some(function (d) { return txt(d.name) === base.dept; })) {
+            state.departments.push({ id: Date.now() + Math.floor(Math.random() * 500), name: base.dept, manager: '', location: base.dept, targetRate: 95 });
+          }
+          state.employees.push(base);
+          added++;
+        }
+        rows.push({ sheet: sh.name, code: rec.code, name: rec.name, dept: rec.dept, role: rec.role,
+          hire: rec.hire, status: rec.status, marks: rec.marks, p: rec.p, o: rec.o, x: rec.x, s: rec.s,
+          unknown: rec.unknown, advance: rec.advance, advanceText: rec.advanceText, notes: rec.notes });
+      });
+    });
+    state.attSheet[month] = { importedAt: new Date().toISOString(), source: p.fileName, month: month, totals: p.totals, rows: rows };
+    saveState();
+    renderAll();
+    fb('تم استيراد شيت ' + month + ': ' + added + ' موظف جديد، ' + updated + ' اتحدّث، ' + same + ' زي ما هو. ' +
+      'p=' + p.totals.p + ' • o=' + p.totals.o + ' • x=' + p.totals.x + ' • s=' + p.totals.s +
+      (p.totals.advance ? ' • السلف ' + money(p.totals.advance) : '') + '.', false);
+  }
+
+  function showMonth() {
+    var month = (typeof payrollMonthKey === 'function') ? payrollMonthKey() : '';
+    var bucket = state.attSheet && state.attSheet[month];
+    if (!bucket || !bucket.rows || !bucket.rows.length) { fb('مفيش شيت مستورد لشهر ' + month + '.', true); return; }
+    var html = '<div style="max-height:60vh;overflow:auto"><table class="bs-table" style="width:100%">' +
+      '<thead><tr><th>الكود</th><th>الاسم</th><th>الفرع</th><th>p</th><th>o</th><th>x</th><th>s</th><th>السلف</th><th>نصوص</th></tr></thead><tbody>';
+    bucket.rows.forEach(function (r) {
+      html += '<tr><td>' + r.code + '</td><td>' + r.name + '</td><td>' + (r.dept || r.sheet) + '</td><td>' + r.p +
+        '</td><td>' + r.o + '</td><td>' + r.x + '</td><td>' + r.s + '</td><td>' + (r.advance ? money(r.advance) : '-') +
+        '</td><td>' + (Object.keys(r.unknown || {}).length ? Object.keys(r.unknown).join(' ، ') : '-') + '</td></tr>';
+    });
+    html += '</tbody></table></div><div class="bs-note">المصدر: ' + (bucket.source || '-') + ' — اتقرأ: ' +
+      String(bucket.importedAt || '').slice(0, 16).replace('T', ' ') + '</div>';
+    var body = el('modal-body');
+    if (body && typeof openModal === 'function') { body.innerHTML = html; openModal(); }
+    else fb('مش لاقي نافذة العرض.', true);
+  }
+
+  function onFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        var u8 = new Uint8Array(e.target.result);
+        var sheets = null;
+        var isOle = (typeof window.__isOle2 === 'function') && window.__isOle2(u8);
+        if (isOle) {
+          if (typeof window.__xlsSheets !== 'function') throw new Error('قارئ .xls القديم مش متحمّل.');
+          sheets = window.__xlsSheets(u8);
+        } else {
+          if (typeof window.__xlsxSheets !== 'function') throw new Error('قارئ الإكسل مش متحمّل.');
+          sheets = window.__xlsxSheets(u8);
+        }
+        if (!sheets || !sheets.length) throw new Error('مفيش ورقات في الملف.');
+        var month = (typeof payrollMonthKey === 'function') ? payrollMonthKey() : new Date().toISOString().slice(0, 7);
+        var parsed = parseWorkbook(sheets, file.name, month);
+        window.__bsParsed = parsed;
+        renderSummary(parsed);
+        if (parsed.ok) fb('اتقرأ الملف: ' + parsed.sheets.length + ' ورقة فيها شيت حضور لـ ' + parsed.employees + ' موظف. راجع الأرقام وبعدها اضغط «استيراد البيانات».', false);
+        else fb('مفيش ورقة في الملف شكلها شيت حضور فروع. ' + parsed.errors.map(function (x) { return x.name + ': ' + x.reason; }).join(' | '), true);
+      } catch (err) {
+        fb('مش عرفت أقرأ الملف: ' + (err && err.message ? err.message : String(err)), true);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function wire() {
+    var inp = el('bs-file');
+    if (inp) inp.addEventListener('change', function () { onFile(this.files && this.files[0]); });
+    var ap = el('bs-apply');
+    if (ap) ap.addEventListener('click', applyParsed);
+    var vw = el('bs-view');
+    if (vw) vw.addEventListener('click', showMonth);
+    var cl = el('bs-clear');
+    if (cl) cl.addEventListener('click', function () {
+      var month = (typeof payrollMonthKey === 'function') ? payrollMonthKey() : '';
+      if (!state.attSheet || !state.attSheet[month]) { fb('مفيش شيت لشهر ' + month + '.', true); return; }
+      if (!window.confirm('تمسح شيت شهر ' + month + ' المستورد؟ (الموظفين مش هيتأثروا)')) return;
+      delete state.attSheet[month];
+      saveState(); renderAll();
+      fb('اتمسح شيت ' + month + '.', false);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+
+  window.__bsParse = parseSheet;
+  window.__bsParseBook = parseWorkbook;
+  window.__bsApply = applyParsed;
+})();
+      </script>
+    </div>
     <div class="card" id="import-card">
       <div class="card-header"><h3>استيراد شيتات Excel / CSV (أعضاء أو بصمات)</h3><div class="actions"><button type="button" class="btn btn-outline" id="btn-emp-template">تحميل نموذج شيت الأعضاء CSV</button></div></div>
       <div id="imp-feedback" class="feedback-banner"></div>
