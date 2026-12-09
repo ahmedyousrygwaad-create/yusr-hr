@@ -130,6 +130,21 @@
     td { padding: 9px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: middle; }
     tr:hover td { background: #f8faff; }
 
+    /* Waitlist status colours — set automatically from the row's status */
+    tr.wl-row-rejected  { background: #fef2f2; }
+    tr.wl-row-accepted  { background: #f0fdf4; }
+    tr.wl-row-queue     { background: #f8fafc; }
+    tr.wl-row-interview { background: #eff6ff; }
+    select.wl-st { font-weight: 700; }
+    select.wl-st-rejected  { color: #b91c1c; background: #fee2e2; border-color: #fca5a5; }
+    select.wl-st-accepted  { color: #15803d; background: #dcfce7; border-color: #86efac; }
+    select.wl-st-queue     { color: #475569; background: #f1f5f9; border-color: #cbd5e1; }
+    select.wl-st-interview { color: #1d4ed8; background: #dbeafe; border-color: #93c5fd; }
+    td.wl-cell-rejected  { color: #b91c1c; font-weight: 700; }
+    td.wl-cell-accepted  { color: #15803d; font-weight: 700; }
+    td.wl-cell-queue     { color: #475569; font-weight: 700; }
+    td.wl-cell-interview { color: #1d4ed8; font-weight: 700; }
+
     .inline-input {
       padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; background: #fff;
     }
@@ -3958,14 +3973,14 @@ window.YSR = (function () {
       document.getElementById('wait-table-body').innerHTML = filteredWait.length ? filteredWait.map(w => {
         const rawPhone = (w.phone || '').replace(/\D/g, '');
         const cleanPhone = rawPhone.startsWith('20') ? rawPhone : (rawPhone.startsWith('0') ? '2' + rawPhone : rawPhone);
-        return `<tr>
+        return `<tr class="wl-row-${wlCls(w.status)}">
           <td><input type="text" value="${w.reqCode}" class="inline-input" style="width:78px;font-weight:700" onchange="updWaitField(${w.id},'reqCode',this.value)"></td>
           <td><input type="text" value="${w.name}" placeholder="الاسم" class="inline-input" style="width:140px" onchange="updWaitField(${w.id},'name',this.value)"></td>
           <td><input type="text" value="${w.phone}" placeholder="01xxxxxxxxx" dir="ltr" class="inline-input" style="width:118px;text-align:right" onchange="updWaitField(${w.id},'phone',this.value)"></td>
           <td><input type="text" value="${w.job}" placeholder="الوظيفة" class="inline-input" style="width:130px" onchange="updWaitField(${w.id},'job',this.value)"></td>
           <td><input type="number" min="0" value="${w.exp}" class="inline-input" style="width:56px" onchange="updWaitField(${w.id},'exp',Number(this.value))"></td>
           <td>
-            <select onchange="updWaitField(${w.id},'status',this.value)" class="inline-input">
+            <select onchange="updWaitField(${w.id},'status',this.value)" class="inline-input wl-st wl-st-${wlCls(w.status)}">
               <option value="قائمة انتظار" ${w.status==='قائمة انتظار'?'selected':''}>قائمة انتظار</option>
               <option value="مقابلة قادمة" ${w.status==='مقابلة قادمة'?'selected':''}>مقابلة قادمة</option>
               <option value="مقبول" ${w.status==='مقبول'?'selected':''}>مقبول</option>
@@ -4564,6 +4579,14 @@ window.YSR = (function () {
       state.waitlist.push({ id: Date.now(), reqCode: 'REQ-' + String(nextNum).padStart(2, '0'), name: '', phone: '', job: '', exp: 0, status: 'قائمة انتظار' });
       saveState();
       renderAll();
+    }
+
+    // Status -> colour suffix for the waitlist (مرفوض red, مقبول green, قائمة انتظار grey)
+    function wlCls(status) {
+      if (status === 'مرفوض') return 'rejected';
+      if (status === 'مقبول') return 'accepted';
+      if (status === 'مقابلة قادمة') return 'interview';
+      return 'queue';
     }
 
     function updWaitField(id, field, val) {
@@ -8296,7 +8319,7 @@ window.YSR = (function () {
     if (!box) return;
     if (plan.error) { box.innerHTML = '<div class="feedback-banner" style="display:block;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c">' + plan.error + '</div>'; return; }
     var body = plan.rows.slice(0, 8).map(function (w) {
-      return '<tr><td>' + w.reqCode + '</td><td>' + w.name + '</td><td>' + (w.phone || '-') + '</td><td>' + (w.job || '-') + '</td><td>' + w.exp + '</td><td>' + w.status + '</td></tr>';
+      return '<tr><td>' + w.reqCode + '</td><td>' + w.name + '</td><td>' + (w.phone || '-') + '</td><td>' + (w.job || '-') + '</td><td>' + w.exp + '</td><td class="wl-cell-' + wlCls(w.status) + '">' + w.status + '</td></tr>';
     }).join('');
     var warn = [];
     if (plan.dup) warn.push(plan.dup + ' مكرر (اتخطى)');
