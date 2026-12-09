@@ -2678,6 +2678,7 @@
         ? all.filter(e => ids.some(id => String(id) === String(e.id)))
         : all.filter(e => e.status === 'نشط');
       if (!list.length) { showFeedback('ec-feedback', 'مفيش أعضاء للطباعة.', true); return; }
+      list.sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'en', { numeric: true }));
       const old = document.getElementById('ec-print-root');
       if (old) old.remove();
       const root = document.createElement('div');
