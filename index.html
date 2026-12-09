@@ -945,6 +945,8 @@
                 <div class="form-group"><label>أقساط قروض (ج.م)</label><input type="number" id="emp-loans2" min="0" step="10" value="0" /></div>
                 <div class="form-group"><label>رصيد إجازة مُرحّل (أيام)</label><input type="number" id="emp-leave-opening" min="0" step="0.5" value="0" /></div>
                 <div class="form-group" style="grid-column:1/-1"><label>الرصيد السنوي (محسوب)</label><div id="emp-leave-box" class="bs-note">—</div></div>
+                <div class="form-group"><label class="emp-check"><input type="checkbox" id="emp-disability" /> من ذوي الإعاقة أو الأقزام (45 يوم)</label></div>
+                <div class="form-group"><label class="emp-check"><input type="checkbox" id="emp-hazard" /> عمل خطر / ضار بالصحة / نائي (+7 أيام)</label></div>
                 <div class="form-group"><label>ضريبة كسب العمل (ج.م) — تُدخل يدويًا</label><input type="number" id="emp-tax" min="0" step="10" value="0" /></div>
                 <div class="form-group"><label>الحالة الوظيفية</label><select id="emp-status"><option value="نشط">نشط</option><option value="غير نشط">غير نشط</option></select></div>
               </div>
@@ -1131,7 +1133,7 @@
         <div class="bio-pulse" id="bio-badge">بصمة</div>
         <div style="text-align:center;margin-bottom:14px">
           <h3 style="margin:0 0 4px">تسجيل الحضور والانصراف بالبصمة، سحب البصمة الجماعي، واستيراد شيت البصمة</h3>
-          <p style="margin:0;font-size:12.5px;color:#bfdbfe">نظام العمل: <strong>6 أيام عمل مقابل يوم راحة مدفوع أسبوعيًا</strong> (26 يوم عمل / 4 أيام راحة شهريًا)، ورصيد الإجازة السنوية <strong>15 يوم بعد 180 يوم عمل</strong>، مع حساب الغياب والإضافي والحوافز والجزاءات بالأيام</p>
+          <p style="margin:0;font-size:12.5px;color:#bfdbfe">نظام العمل: <strong>6 أيام عمل مقابل يوم راحة مدفوع أسبوعيًا</strong> (26 يوم عمل / 4 أيام راحة شهريًا)، والإجازة السنوية حسب قانون العمل 14 لسنة 2025: <strong>15 يوم</strong> السنة الأولى، <strong>21 يوم</strong> من الثانية، <strong>30 يوم</strong> بعد 10 سنوات أو سن 50، مع حساب الغياب والإضافي والحوافز والجزاءات بالأيام</p>
         </div>
 
         <div id="att-feedback" class="feedback-banner"></div>
@@ -1810,7 +1812,7 @@
         </div>
         <div id="accrual-feedback" class="feedback-banner"></div>
         <p class="note-line">
-          شغّل الاستحقاق آخر الشهر بعد إدخال الحضور والغياب، وقبل تصفير أيام الغياب. إعادة التشغيل لنفس الشهر تستبدل الحساب السابق بدل ما تجمعه مرتين.
+          الرصيد بيتحسب أوتوماتيك من تاريخ التعيين بالقانون، ومش محتاج تشغيل يدوي. الجدول ده سجل أيام العمل المستوردة لكل شهر (لقطة للرجوع)، وإعادة الاستيراد لنفس الشهر تستبدل السطر بدل ما تجمعه مرتين.
         </p>
         <div class="table-wrap">
           <table>
@@ -1821,7 +1823,7 @@
                 <th>الاسم</th>
                 <th>أيام العمل المحتسبة</th>
                 <th>أيام العمل التراكمية</th>
-                <th>رصيد مُستحق من العمل</th>
+                <th>رصيد الإجازة الحالي</th>
                 <th>حذف</th>
               </tr>
             </thead>
@@ -1913,8 +1915,15 @@
           <div class="form-grid">
             <div class="form-group"><label>أيام العمل في دورة الراحة</label><input type="number" id="set-cycle-work" min="1" max="14" step="1" /></div>
             <div class="form-group"><label>أيام الراحة المدفوعة في الدورة</label><input type="number" id="set-cycle-rest" min="1" max="7" step="1" /></div>
-            <div class="form-group"><label>رصيد الإجازة السنوية (أيام)</label><input type="number" id="set-annual-days" min="0" max="60" step="1" /></div>
-            <div class="form-group"><label>يُستحق بعد (أيام عمل)</label><input type="number" id="set-annual-per" min="1" max="400" step="1" /></div>
+            <div class="form-group"><label>إجازة السنة الأولى (أيام)</label><input type="number" id="set-leave-year1" min="0" max="90" step="1" /></div>
+            <div class="form-group"><label>إجازة من السنة الثانية (أيام)</label><input type="number" id="set-leave-year2" min="0" max="90" step="1" /></div>
+            <div class="form-group"><label>إجازة بعد 10 سنوات أو سن 50 (أيام)</label><input type="number" id="set-leave-year10" min="0" max="90" step="1" /></div>
+            <div class="form-group"><label>إجازة ذوي الإعاقة والأقزام (أيام)</label><input type="number" id="set-leave-disability" min="0" max="90" step="1" /></div>
+            <div class="form-group"><label>زيادة الأعمال الخطرة / النائية (أيام)</label><input type="number" id="set-leave-hazard" min="0" max="30" step="1" /></div>
+            <div class="form-group"><label>أقل مدة خدمة لاستحقاق السنة الأولى (شهور)</label><input type="number" id="set-leave-min-months" min="0" max="12" step="1" /></div>
+            <div class="form-group"><label>سنوات الخدمة لحكم الـ30 يوم</label><input type="number" id="set-leave-ten-years" min="1" max="40" step="1" /></div>
+            <div class="form-group"><label>السن لحكم الـ30 يوم</label><input type="number" id="set-leave-age" min="40" max="70" step="1" /></div>
+            <div class="form-group"><label>أقصى أيام عارضة في السنة</label><input type="number" id="set-casual-year" min="0" max="30" step="1" /></div>
             <div class="form-group"><label>أقصى أيام عارضة في الطلب الواحد</label><input type="number" id="set-max-casual" min="1" max="7" step="1" /></div>
             <div class="form-group"><label>الإجازة المدفوعة تُحسب يوم عمل؟</label>
               <select id="set-leave-as-worked">
@@ -1926,9 +1935,9 @@
           <button type="submit" class="btn btn-blue">حفظ إعدادات الإجازات</button>
         </form>
         <p class="note-line">
-          القاعدة الأولى: كل 6 أيام عمل مقابل يوم راحة مدفوع (دي دورة الأسبوع، ومعناها 26 يوم عمل و4 أيام راحة في الشهر).
-          القاعدة الثانية: 15 يوم إجازة سنوية بعد 180 يوم عمل فعلي.
-          القاعدة القانونية (قانون العمل 14 لسنة 2025، مادة 124) بتقول 21 يوم في السنة، و30 يوم بعد 10 سنين خدمة، وبندكرها هنا للمقارنة بس، والحساب في البرنامج ماشي على قاعدتك.
+          القاعدة الأولى: كل 6 أيام عمل مقابل يوم راحة مدفوع (26 يوم عمل و4 أيام راحة في الشهر).
+          القاعدة الثانية (قانون العمل 14 لسنة 2025، المادة 124): الإجازة السنوية 15 يوم في السنة الأولى، 21 يوم من السنة الثانية، 30 يوم بعد 10 سنوات خدمة أو عند سن 50، 45 يوم لذوي الإعاقة والأقزام، وزيادة 7 أيام للأعمال الخطرة أو النائية. أقل من سنة خدمة: نسبة من السنة الأولى بعد إتمام 6 شهور خدمة.
+          الأرقام اللي فوق كلها قابلة للتعديل، والحساب بيمشي عليها فورًا من تاريخ التعيين. العارضة (م128): 7 أيام في السنة و2 في الطلب الواحد، وبتتحسب من الرصيد.
         </p>
       </div>
 
@@ -2369,6 +2378,15 @@
         annualDays: num(s.annualLeaveDays, 15),
         annualPerWorked: num(s.annualLeavePerWorkedDays, 180),
         maxCasual: num(s.maxCasualPerRequest, 2),
+        year1Days: num(s.leaveYear1Days, 15),
+        year2Days: num(s.leaveYear2Days, 21),
+        year10Days: num(s.leaveYear10Days, 30),
+        disabilityDays: num(s.leaveDisabilityDays, 45),
+        hazardExtra: num(s.leaveHazardExtraDays, 7),
+        minServiceMonths: num(s.leaveMinServiceMonths, 6),
+        tenYearThreshold: num(s.leaveTenYearYears, 10),
+        ageThreshold: num(s.leaveAgeThresholdYears, 50),
+        casualPerYear: num(s.casualDaysPerYear, 7),
         leaveAsWorked: !!s.leaveCountsAsWorked
       };
     }
@@ -2568,7 +2586,7 @@
 
     // === LEAVE ENGINE ===
     // Rule 1 (weekly cycle): every (cycleWork) working days earns (cycleRest) paid rest day.
-    // Rule 2 (annual balance): (annualDays) leave days accrue after (annualPerWorked) actually worked days.
+    // Rule 2 (annual balance): statutory ladder from the hire date, see leaveBalance below.
     // Automatic accrual: keep a row per month for every month we actually hold attendance for
     // (imported branch sheets) plus the current pay month, so a balance appears on its own.
     function syncLeaveAccruals() {
@@ -2640,11 +2658,73 @@
         .sort((a, b) => String(a.month).localeCompare(String(b.month)));
     }
 
+    // === Annual leave: Law 14 of 2025, Article 124 ===
+    // 15 days in the first year, 21 from the second year, 30 after 10 complete years of service
+    // or at age 50, 45 for persons with disabilities and dwarfism, plus 7 days for hazardous,
+    // health-damaging or remote work. Under one year of service: pro-rata by the period served,
+    // once at least the minimum months are completed. Official holidays and the weekly rest never
+    // count against annual leave.
+    function addMonths(d, n) { return new Date(d.getFullYear(), d.getMonth() + n, d.getDate()); }
+
+    function ageAtDate(birthISO, at) {
+      if (!birthISO) return null;
+      const b = parseISODate(birthISO);
+      if (!b || isNaN(b.getTime())) return null;
+      let a = at.getFullYear() - b.getFullYear();
+      const m = at.getMonth() - b.getMonth();
+      if (m < 0 || (m === 0 && at.getDate() < b.getDate())) a--;
+      return a;
+    }
+
+    function serviceMonthsAt(e, at) {
+      const hire = e && e.hireDate ? parseISODate(e.hireDate) : null;
+      if (!hire || isNaN(hire.getTime()) || !at) return 0;
+      if (at < hire) return 0;
+      let m = (at.getFullYear() - hire.getFullYear()) * 12 + (at.getMonth() - hire.getMonth());
+      if (at.getDate() < hire.getDate()) m--;
+      return Math.max(0, m);
+    }
+
+    function annualLeaveRateFor(e, months, at, P) {
+      P = P || getPolicy();
+      const years = Math.floor(Math.max(0, months - 1) / 12);
+      const age = ageAtDate(e.birth, at);
+      let rate;
+      if (e.disability) rate = P.disabilityDays;
+      else if (years >= P.tenYearThreshold || (age !== null && age >= P.ageThreshold)) rate = P.year10Days;
+      else if (years >= 1) rate = P.year2Days;
+      else rate = P.year1Days;
+      if (e.hazard) rate += P.hazardExtra;
+      return rate;
+    }
+
+    function leaveEarnedByService(e, P) {
+      P = P || getPolicy();
+      const hire = e && e.hireDate ? parseISODate(e.hireDate) : null;
+      if (!hire || isNaN(hire.getTime())) return 0;
+      const now = new Date();
+      const months = serviceMonthsAt(e, now);
+      if (months < P.minServiceMonths) return 0;
+      let total = 0;
+      for (let i = 1; i <= months; i++) {
+        total += annualLeaveRateFor(e, i, addMonths(hire, i), P) / 12;
+      }
+      return total;
+    }
+
+    function casualDaysUsedInYear(empCode, year) {
+      return leavesOf(empCode)
+        .filter(l => l.type === 'عارضة' && String(l.from || '').slice(0, 4) === String(year))
+        .reduce((s, l) => s + Number(l.days || 0), 0);
+    }
+
     function leaveBalance(e) {
       const P = getPolicy();
       const rows = leaveAccrualRows(e.code);
       const worked = rows.reduce((s, a) => s + Number(a.workedDays || 0), 0);
-      const earned = P.annualPerWorked > 0 ? (worked * P.annualDays) / P.annualPerWorked : 0;
+      const now = new Date();
+      const months = serviceMonthsAt(e, now);
+      const earned = leaveEarnedByService(e, P);
       const opening = Math.max(0, Number(e.leaveOpening || 0));
       const taken = leavesOf(e.code)
         .filter(l => l.type === 'مدفوعة' || l.type === 'عارضة')
@@ -2656,6 +2736,10 @@
         openingDays: opening,
         takenDays: taken,
         availableDays: Math.round(available * 100) / 100,
+        serviceMonths: months,
+        serviceYears: Math.floor(months / 12),
+        annualRate: annualLeaveRateFor(e, months, now, P),
+        underMinimum: months < P.minServiceMonths,
         rows: rows
       };
     }
@@ -2671,14 +2755,19 @@
       }
       const P = getPolicy();
       const bal = leaveBalance(e);
-      const months = bal.rows.length;
-      const lastMonth = months ? bal.rows[months - 1].month : '';
+      const yrs = bal.serviceYears;
+      const restMonths = bal.serviceMonths % 12;
       box.innerHTML = 'المتاح: <b>' + bal.availableDays + ' يوم</b>' +
-        ' — استحقاق محسوب: <b>' + bal.earnedDays + ' يوم</b> من <b>' + bal.workedDays + ' يوم شغل</b> مسجل' +
-        ' (' + months + ' شهر' + (lastMonth ? '، آخرها ' + lastMonth : '') + ')' +
+        ' — استحقاق متراكم: <b>' + bal.earnedDays + ' يوم</b>' +
+        ' — المدة: <b>' + yrs + ' سنة' + (restMonths ? ' و' + restMonths + ' شهر' : '') + '</b>' +
+        ' — استحقاق السنة الحالية: <b>' + bal.annualRate + ' يوم</b>' +
         ' — رصيد مُرحّل: ' + bal.openingDays + ' — مستخدم: ' + bal.takenDays + '.<br>' +
-        '<span style="color:#64748b">القاعدة: ' + P.annualDays + ' يوم لكل ' + P.annualPerWorked + ' يوم شغل، وبيتحسب أوتوماتيك من شيت الحضور ومن الشهور المسجلة — مفيش خطوة يدوية. ' +
-        'x و s بيتسجلوا في شيت الشهر من غير تأثير على الرصيد لحد ما يتحدد معناها.</span>';
+        (bal.underMinimum ? '<b style="color:#b45309">أقل من ' + P.minServiceMonths + ' شهور خدمة، فمفيش استحقاق لسه.</b><br>' : '') +
+        '<span style="color:#64748b">حسب قانون العمل 14 لسنة 2025 (م124): ' + P.year1Days + ' يوم السنة الأولى، ' + P.year2Days +
+        ' من الثانية، ' + P.year10Days + ' بعد ' + P.tenYearThreshold + ' سنة أو سن ' + P.ageThreshold +
+        (e.disability ? '، ' + P.disabilityDays + ' لذوي الإعاقة' : '') +
+        (e.hazard ? '، +' + P.hazardExtra + ' للأعمال الخطرة' : '') +
+        '. الاستحقاق بيتراكم أوتوماتيك من تاريخ التعيين. x و s مش بيأثروا على الرصيد.</span>';
     }
 
     function wireEmpLeaveBox() {
@@ -2729,9 +2818,18 @@
       if (parseISODate(to) < parseISODate(from)) { showFeedback('leave-feedback', 'تاريخ النهاية قبل البداية.', true); return; }
       const days = workingDaysBetween(from, to, P);
       if (days <= 0) { showFeedback('leave-feedback', 'المدة دي كلها راحة أسبوعية أو عطلات رسمية، فمفيش أيام إجازة تتحسب.', true); return; }
-      if (type === 'عارضة' && days > P.maxCasual) {
-        showFeedback('leave-feedback', 'الإجازة العارضة الحد الأقصى ليها ' + P.maxCasual + ' يوم في المرة الواحدة، وانت طلبت ' + days + ' يوم.', true);
-        return;
+      if (type === 'عارضة') {
+        if (days > P.maxCasual) {
+          showFeedback('leave-feedback', 'الإجازة العارضة الحد الأقصى ليها ' + P.maxCasual + ' يوم في المرة الواحدة (م128)، وانت طلبت ' + days + ' يوم.', true);
+          return;
+        }
+        const casualCode = selVal.split('|')[0];
+        const casualYear = String(from).slice(0, 4);
+        const usedThisYear = casualDaysUsedInYear(casualCode, casualYear);
+        if (usedThisYear + days > P.casualPerYear) {
+          showFeedback('leave-feedback', 'العارضة حدها ' + P.casualPerYear + ' يوم في السنة (م128). اتسجل للعضو ده ' + usedThisYear + ' يوم في ' + casualYear + '، وانت بتطلب ' + days + ' يوم.', true);
+          return;
+        }
       }
       const code = selVal.split('|')[0];
       const emp = state.employees.find(x => x.code === code);
@@ -2822,18 +2920,18 @@
       if (!emp) return;
       const P = getPolicy();
       const bal = leaveBalance(emp);
-      const rows = bal.rows.map(r => '<tr><td>' + r.month + '</td><td>' + r.workedDays + '</td><td>' +
-        (Math.round((Number(r.workedDays) * P.annualDays / P.annualPerWorked) * 100) / 100) + '</td></tr>').join('');
+      const rows = bal.rows.map(r => '<tr><td>' + r.month + '</td><td>' + r.workedDays + '</td></tr>').join('');
       const leaves = leavesOf(empCode).map(l => '<tr><td>' + l.type + '</td><td>' + l.from + '</td><td>' + l.to + '</td><td>' + l.days + '</td></tr>').join('');
       document.getElementById('modal-body').innerHTML = `
         <h3 style="margin:0 0 8px">كشف رصيد الإجازات — ${emp.name} (${emp.code})</h3>
         <div class="formula-box">
-          أيام العمل المحتسبة: <strong>${bal.workedDays}</strong> يوم ÷ ${P.annualPerWorked} × ${P.annualDays} = <strong>${bal.earnedDays}</strong> يوم مستحق<br>
+          مدة الخدمة: <strong>${bal.serviceYears}</strong> سنة و<strong>${bal.serviceMonths % 12}</strong> شهر — استحقاق السنة الحالية: <strong>${bal.annualRate}</strong> يوم<br>
+          استحقاق متراكم من تاريخ التعيين (${emp.hireDate || 'بدون تاريخ'}): <strong>${bal.earnedDays}</strong> يوم${bal.underMinimum ? ' — أقل من ' + P.minServiceMonths + ' شهور خدمة' : ''}<br>
           رصيد مُرحّل: <strong>${bal.openingDays}</strong> يوم — مستخدم: <strong>${bal.takenDays}</strong> يوم<br>
           الرصيد المتاح: <strong>${bal.availableDays}</strong> يوم
         </div>
-        <h4 style="margin:14px 0 6px">سطور الاستحقاق</h4>
-        <div class="table-wrap"><table><thead><tr><th>الشهر</th><th>أيام العمل</th><th>المستحق</th></tr></thead><tbody>${rows || '<tr><td colspan="3" style="text-align:center;color:var(--muted)">لا يوجد استحقاق مسجل</td></tr>'}</tbody></table></div>
+        <h4 style="margin:14px 0 6px">سطور الحضور المسجلة (لقطة شهرية)</h4>
+        <div class="table-wrap"><table><thead><tr><th>الشهر</th><th>أيام العمل</th></tr></thead><tbody>${rows || '<tr><td colspan="2" style="text-align:center;color:var(--muted)">لا يوجد سطور مسجلة</td></tr>'}</tbody></table></div>
         <h4 style="margin:14px 0 6px">الإجازات المسجلة</h4>
         <div class="table-wrap"><table><thead><tr><th>النوع</th><th>من</th><th>إلى</th><th>أيام</th></tr></thead><tbody>${leaves || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد إجازات</td></tr>'}</tbody></table></div>
       `;
@@ -3236,8 +3334,15 @@
       setVal('set-ins-enabled', P.insEnabled ? 'yes' : 'no');
       setVal('set-cycle-work', P.cycleWork);
       setVal('set-cycle-rest', P.cycleRest);
-      setVal('set-annual-days', P.annualDays);
-      setVal('set-annual-per', P.annualPerWorked);
+      setVal('set-leave-year1', P.year1Days);
+      setVal('set-leave-year2', P.year2Days);
+      setVal('set-leave-year10', P.year10Days);
+      setVal('set-leave-disability', P.disabilityDays);
+      setVal('set-leave-hazard', P.hazardExtra);
+      setVal('set-leave-min-months', P.minServiceMonths);
+      setVal('set-leave-ten-years', P.tenYearThreshold);
+      setVal('set-leave-age', P.ageThreshold);
+      setVal('set-casual-year', P.casualPerYear);
       setVal('set-max-casual', P.maxCasual);
       setVal('set-leave-as-worked', P.leaveAsWorked ? 'yes' : 'no');
       const pmEl = document.getElementById('payroll-month');
@@ -3273,9 +3378,9 @@
               يوم الراحة مدفوع بالكامل ومش بيتخصم منه أي حاجة.</p>
             </div>
             <div class="policy-item">
-              <h4>2) رصيد الإجازة السنوية</h4>
-              <p>بعد <strong>${P.annualPerWorked}</strong> يوم عمل فعلي، العضو يستحق <strong>${P.annualDays}</strong> يوم إجازة.<br>
-              يعني كل يوم عمل بيضيف <strong>${Math.round((P.annualDays / P.annualPerWorked) * 10000) / 10000}</strong> يوم للرصيد.</p>
+              <h4>2) رصيد الإجازة السنوية (قانون العمل 14 لسنة 2025 — المادة 124)</h4>
+              <p><strong>${P.year1Days}</strong> يوم في السنة الأولى، <strong>${P.year2Days}</strong> يوم من السنة الثانية، <strong>${P.year10Days}</strong> يوم بعد <strong>${P.tenYearThreshold}</strong> سنة خدمة أو عند سن <strong>${P.ageThreshold}</strong>، و<strong>${P.disabilityDays}</strong> يوم لذوي الإعاقة والأقزام، وزيادة <strong>${P.hazardExtra}</strong> يوم للأعمال الخطرة أو النائية.<br>
+              أقل من سنة خدمة: نسبة من استحقاق السنة الأولى بعد إتمام <strong>${P.minServiceMonths}</strong> شهور خدمة. الاستحقاق بيتراكم أوتوماتيك من تاريخ التعيين.</p>
             </div>
             <div class="policy-item">
               <h4>3) الجزاءات بالأيام</h4>
@@ -3284,12 +3389,12 @@
             </div>
           </div>
           <div class="formula-box" style="margin-top:12px;margin-bottom:0">
-            <strong>معادلة الرصيد المتاح:</strong>
-            <code>(أيام العمل المحتسبة ÷ ${P.annualPerWorked}) × ${P.annualDays}</code> + <code>الرصيد المُرحّل</code> − <code>الإجازات المدفوعة والعارضة المستخدمة</code>
+            <strong>معادلة الرصيد المتاح (م124 من قانون العمل 14 لسنة 2025):</strong>
+            <code>استحقاق متراكم من تاريخ التعيين</code> + <code>الرصيد المُرحّل</code> − <code>الإجازات المدفوعة والعارضة المستخدمة</code>
           </div>
           <p class="note-line">
-            أيام العمل المحتسبة = ${P.workDays} يوم عمل − أيام الغياب − أيام الإجازات المسجلة${P.leaveAsWorked ? ' (ما عدا المدفوعة)' : ''} − أيام العطلات الرسمية اللي وقعت في أيام عمل.
-            الإجازة العارضة بتتحسب من الرصيد (زي ما قانون العمل بيقول)، والحد الأقصى ${P.maxCasual} يوم في المرة.
+            الاستحقاق بيتراكم شهر بشهر من تاريخ التعيين: ${P.year1Days} يوم في السنة الأولى، ${P.year2Days} يوم من السنة الثانية، ${P.year10Days} يوم بعد ${P.tenYearThreshold} سنة خدمة أو عند سن ${P.ageThreshold}، ${P.disabilityDays} يوم لذوي الإعاقة والأقزام، وزيادة ${P.hazardExtra} يوم للأعمال الخطرة أو النائية (اختيار للعضو). أقل من سنة خدمة: نسبة من السنة الأولى بعد إتمام ${P.minServiceMonths} شهور.
+            العارضة بتتحسب من الرصيد (م128): ${P.casualPerYear} يوم في السنة، و${P.maxCasual} يوم في الطلب الواحد.
             الراحة الأسبوعية والعطلات الرسمية مش بتتحسب ضمن أيام الإجازة أصلًا.
           </p>`;
       }
@@ -3343,7 +3448,8 @@
           return Object.assign({}, r, { cumulative: running[r.empCode] });
         }).sort((a, b) => String(b.month).localeCompare(String(a.month)));
         accBody.innerHTML = withCum.length ? withCum.map(r => {
-          const earned = P.annualPerWorked > 0 ? Math.round((r.cumulative * P.annualDays / P.annualPerWorked) * 100) / 100 : 0;
+          const accEmp = state.employees.find(x => String(x.code) === String(r.empCode));
+          const earned = accEmp ? leaveBalance(accEmp).availableDays : 0;
           return `<tr>
             <td><strong>${r.month}</strong></td>
             <td>${r.empCode}</td>
@@ -3409,6 +3515,8 @@
       if (document.getElementById('emp-penalty-days')) document.getElementById('emp-penalty-days').value = e.penaltyDays || 0;
       if (document.getElementById('emp-hire-date')) document.getElementById('emp-hire-date').value = e.hireDate || '';
       if (document.getElementById('emp-leave-opening')) document.getElementById('emp-leave-opening').value = e.leaveOpening || 0;
+      if (document.getElementById('emp-disability')) document.getElementById('emp-disability').checked = !!e.disability;
+      if (document.getElementById('emp-hazard')) document.getElementById('emp-hazard').checked = !!e.hazard;
       if (document.getElementById('emp-tax')) document.getElementById('emp-tax').value = e.tax || 0;
       if (document.getElementById('emp-fund')) document.getElementById('emp-fund').value = e.fund || 0;
       if (document.getElementById('emp-loads')) document.getElementById('emp-loads').value = e.loads || 0;
@@ -3485,6 +3593,8 @@
         const penaltyDays = Math.max(0, Number(document.getElementById('emp-penalty-days')?.value || 0));
         const hireDate = document.getElementById('emp-hire-date')?.value || '';
         const leaveOpening = Math.max(0, Number(document.getElementById('emp-leave-opening')?.value || 0));
+        const disability = !!document.getElementById('emp-disability')?.checked;
+        const hazard = !!document.getElementById('emp-hazard')?.checked;
         const tax = Math.max(0, Number(document.getElementById('emp-tax')?.value || 0));
         const loads = Math.max(0, Number(document.getElementById('emp-loads')?.value || 0));
         const loans2 = Math.max(0, Number(document.getElementById('emp-loans2')?.value || 0));
@@ -3524,6 +3634,8 @@
           penaltyDays: isNaN(penaltyDays) ? 0 : penaltyDays,
           hireDate: hireDate,
           leaveOpening: isNaN(leaveOpening) ? 0 : leaveOpening,
+          disability: disability,
+          hazard: hazard,
           tax: isNaN(tax) ? 0 : tax,
           loads: isNaN(loads) ? 0 : loads,
           loans2: isNaN(loans2) ? 0 : loans2,
@@ -4164,8 +4276,16 @@
       state.settings = Object.assign({}, state.settings, {
         leaveCycleWorkDays: Math.max(1, numOf('set-cycle-work', 6)),
         leaveCycleRestDays: Math.max(1, numOf('set-cycle-rest', 1)),
-        annualLeaveDays: Math.max(0, numOf('set-annual-days', 15)),
-        annualLeavePerWorkedDays: Math.max(1, numOf('set-annual-per', 180)),
+        leaveYear1Days: Math.max(0, numOf('set-leave-year1', 15)),
+        leaveYear2Days: Math.max(0, numOf('set-leave-year2', 21)),
+        leaveYear10Days: Math.max(0, numOf('set-leave-year10', 30)),
+        leaveDisabilityDays: Math.max(0, numOf('set-leave-disability', 45)),
+        leaveHazardExtraDays: Math.max(0, numOf('set-leave-hazard', 7)),
+        leaveMinServiceMonths: Math.max(0, numOf('set-leave-min-months', 6)),
+        leaveTenYearYears: Math.max(1, numOf('set-leave-ten-years', 10)),
+        leaveAgeThresholdYears: Math.max(1, numOf('set-leave-age', 50)),
+        casualDaysPerYear: Math.max(0, numOf('set-casual-year', 7)),
+        annualLeaveDays: Math.max(0, numOf('set-leave-year1', 15)),
         maxCasualPerRequest: Math.max(1, numOf('set-max-casual', 2)),
         leaveCountsAsWorked: (document.getElementById('set-leave-as-worked')?.value === 'yes')
       });
