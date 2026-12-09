@@ -1920,7 +1920,6 @@
             <div class="form-group"><label>إجازة بعد 10 سنوات أو سن 50 (أيام)</label><input type="number" id="set-leave-year10" min="0" max="90" step="1" /></div>
             <div class="form-group"><label>إجازة ذوي الإعاقة والأقزام (أيام)</label><input type="number" id="set-leave-disability" min="0" max="90" step="1" /></div>
             <div class="form-group"><label>زيادة الأعمال الخطرة / النائية (أيام)</label><input type="number" id="set-leave-hazard" min="0" max="30" step="1" /></div>
-            <div class="form-group"><label>أقل مدة خدمة لاستحقاق السنة الأولى (شهور)</label><input type="number" id="set-leave-min-months" min="0" max="12" step="1" /></div>
             <div class="form-group"><label>سنوات الخدمة لحكم الـ30 يوم</label><input type="number" id="set-leave-ten-years" min="1" max="40" step="1" /></div>
             <div class="form-group"><label>السن لحكم الـ30 يوم</label><input type="number" id="set-leave-age" min="40" max="70" step="1" /></div>
             <div class="form-group"><label>أقصى أيام عارضة في السنة</label><input type="number" id="set-casual-year" min="0" max="30" step="1" /></div>
@@ -1936,7 +1935,7 @@
         </form>
         <p class="note-line">
           القاعدة الأولى: كل 6 أيام عمل مقابل يوم راحة مدفوع (26 يوم عمل و4 أيام راحة في الشهر).
-          القاعدة الثانية (قانون العمل 14 لسنة 2025، المادة 124): الإجازة السنوية 15 يوم في السنة الأولى، 21 يوم من السنة الثانية، 30 يوم بعد 10 سنوات خدمة أو عند سن 50، 45 يوم لذوي الإعاقة والأقزام، وزيادة 7 أيام للأعمال الخطرة أو النائية. أقل من سنة خدمة: نسبة من السنة الأولى بعد إتمام 6 شهور خدمة.
+          القاعدة الثانية (قانون العمل 14 لسنة 2025، المادة 124): الإجازة السنوية 15 يوم في السنة الأولى، 21 يوم من السنة الثانية، 30 يوم بعد 10 سنوات خدمة أو عند سن 50، 45 يوم لذوي الإعاقة والأقزام، وزيادة 7 أيام للأعمال الخطرة أو النائية. الرصيد بيتضاف مرة واحدة عند إتمام كل سنة خدمة، ومفيش استحقاق قبل إتمام أول سنة.
           الأرقام اللي فوق كلها قابلة للتعديل، والحساب بيمشي عليها فورًا من تاريخ التعيين. العارضة (م128): 7 أيام في السنة و2 في الطلب الواحد، وبتتحسب من الرصيد.
         </p>
       </div>
@@ -2685,29 +2684,30 @@
       return Math.max(0, m);
     }
 
-    function annualLeaveRateFor(e, months, at, P) {
+    function annualLeaveRateFor(e, yearIndex, at, P) {
       P = P || getPolicy();
-      const years = Math.floor(Math.max(0, months - 1) / 12);
+      const k = Math.max(1, Number(yearIndex) || 1);
       const age = ageAtDate(e.birth, at);
       let rate;
       if (e.disability) rate = P.disabilityDays;
-      else if (years >= P.tenYearThreshold || (age !== null && age >= P.ageThreshold)) rate = P.year10Days;
-      else if (years >= 1) rate = P.year2Days;
+      else if (k >= P.tenYearThreshold || (age !== null && age >= P.ageThreshold)) rate = P.year10Days;
+      else if (k >= 2) rate = P.year2Days;
       else rate = P.year1Days;
       if (e.hazard) rate += P.hazardExtra;
       return rate;
     }
 
+    // The balance is credited once, when a service year completes: nothing before the first
+    // full year, then the year's entitlement in one go. No pro-rata inside a year.
     function leaveEarnedByService(e, P) {
       P = P || getPolicy();
       const hire = e && e.hireDate ? parseISODate(e.hireDate) : null;
       if (!hire || isNaN(hire.getTime())) return 0;
-      const now = new Date();
-      const months = serviceMonthsAt(e, now);
-      if (months < P.minServiceMonths) return 0;
+      const years = Math.floor(serviceMonthsAt(e, new Date()) / 12);
+      if (years < 1) return 0;
       let total = 0;
-      for (let i = 1; i <= months; i++) {
-        total += annualLeaveRateFor(e, i, addMonths(hire, i), P) / 12;
+      for (let k = 1; k <= years; k++) {
+        total += annualLeaveRateFor(e, k, addMonths(hire, k * 12), P);
       }
       return total;
     }
@@ -2724,7 +2724,14 @@
       const worked = rows.reduce((s, a) => s + Number(a.workedDays || 0), 0);
       const now = new Date();
       const months = serviceMonthsAt(e, now);
+      const years = Math.floor(months / 12);
       const earned = leaveEarnedByService(e, P);
+      const hire = e && e.hireDate ? parseISODate(e.hireDate) : null;
+      const creditDate = (n) => {
+        if (!hire || isNaN(hire.getTime())) return '';
+        const d = addMonths(hire, n * 12);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      };
       const opening = Math.max(0, Number(e.leaveOpening || 0));
       const taken = leavesOf(e.code)
         .filter(l => l.type === 'مدفوعة' || l.type === 'عارضة')
@@ -2737,9 +2744,12 @@
         takenDays: taken,
         availableDays: Math.round(available * 100) / 100,
         serviceMonths: months,
-        serviceYears: Math.floor(months / 12),
-        annualRate: annualLeaveRateFor(e, months, now, P),
-        underMinimum: months < P.minServiceMonths,
+        serviceYears: years,
+        annualRate: annualLeaveRateFor(e, Math.max(1, years), now, P),
+        nextCreditRate: annualLeaveRateFor(e, years + 1, addMonths(hire || now, (years + 1) * 12), P),
+        nextCreditDate: creditDate(years + 1),
+        firstCreditDate: creditDate(1),
+        underMinimum: years < 1,
         rows: rows
       };
     }
@@ -2758,16 +2768,17 @@
       const yrs = bal.serviceYears;
       const restMonths = bal.serviceMonths % 12;
       box.innerHTML = 'المتاح: <b>' + bal.availableDays + ' يوم</b>' +
-        ' — استحقاق متراكم: <b>' + bal.earnedDays + ' يوم</b>' +
+        ' — استحقاق متراكم: <b>' + bal.earnedDays + ' يوم</b> عن <b>' + yrs + ' سنة خدمة كاملة</b>' +
         ' — المدة: <b>' + yrs + ' سنة' + (restMonths ? ' و' + restMonths + ' شهر' : '') + '</b>' +
-        ' — استحقاق السنة الحالية: <b>' + bal.annualRate + ' يوم</b>' +
         ' — رصيد مُرحّل: ' + bal.openingDays + ' — مستخدم: ' + bal.takenDays + '.<br>' +
-        (bal.underMinimum ? '<b style="color:#b45309">أقل من ' + P.minServiceMonths + ' شهور خدمة، فمفيش استحقاق لسه.</b><br>' : '') +
-        '<span style="color:#64748b">حسب قانون العمل 14 لسنة 2025 (م124): ' + P.year1Days + ' يوم السنة الأولى، ' + P.year2Days +
-        ' من الثانية، ' + P.year10Days + ' بعد ' + P.tenYearThreshold + ' سنة أو سن ' + P.ageThreshold +
+        (yrs < 1
+          ? '<b style="color:#b45309">مفيش استحقاق لسه: الرصيد بيتحسب مرة واحدة عند إتمام أول سنة خدمة (' + (bal.firstCreditDate || '—') + ').</b><br>'
+          : 'الاستحقاق الجاي: <b>' + bal.nextCreditRate + ' يوم</b> في <b>' + (bal.nextCreditDate || '—') + '</b>.<br>') +
+        '<span style="color:#64748b">الرصيد بيتضاف مرة واحدة عند إتمام كل سنة خدمة: ' + P.year1Days + ' يوم عن السنة الأولى، ' + P.year2Days +
+        ' عن كل سنة بعدها، ' + P.year10Days + ' بعد ' + P.tenYearThreshold + ' سنة خدمة أو سن ' + P.ageThreshold +
         (e.disability ? '، ' + P.disabilityDays + ' لذوي الإعاقة' : '') +
         (e.hazard ? '، +' + P.hazardExtra + ' للأعمال الخطرة' : '') +
-        '. الاستحقاق بيتراكم أوتوماتيك من تاريخ التعيين. x و s مش بيأثروا على الرصيد.</span>';
+        '. مفيش حساب نسبي جوه السنة. x و s مش بيأثروا على الرصيد.</span>';
     }
 
     function wireEmpLeaveBox() {
@@ -2926,7 +2937,8 @@
         <h3 style="margin:0 0 8px">كشف رصيد الإجازات — ${emp.name} (${emp.code})</h3>
         <div class="formula-box">
           مدة الخدمة: <strong>${bal.serviceYears}</strong> سنة و<strong>${bal.serviceMonths % 12}</strong> شهر — استحقاق السنة الحالية: <strong>${bal.annualRate}</strong> يوم<br>
-          استحقاق متراكم من تاريخ التعيين (${emp.hireDate || 'بدون تاريخ'}): <strong>${bal.earnedDays}</strong> يوم${bal.underMinimum ? ' — أقل من ' + P.minServiceMonths + ' شهور خدمة' : ''}<br>
+          استحقاق متراكم عن <strong>${bal.serviceYears}</strong> سنة خدمة كاملة (تعيين ${emp.hireDate || 'بدون تاريخ'}): <strong>${bal.earnedDays}</strong> يوم<br>
+          الاستحقاق الجاي: <strong>${bal.nextCreditRate}</strong> يوم في <strong>${bal.nextCreditDate || '—'}</strong><br>
           رصيد مُرحّل: <strong>${bal.openingDays}</strong> يوم — مستخدم: <strong>${bal.takenDays}</strong> يوم<br>
           الرصيد المتاح: <strong>${bal.availableDays}</strong> يوم
         </div>
@@ -3380,7 +3392,7 @@
             <div class="policy-item">
               <h4>2) رصيد الإجازة السنوية (قانون العمل 14 لسنة 2025 — المادة 124)</h4>
               <p><strong>${P.year1Days}</strong> يوم في السنة الأولى، <strong>${P.year2Days}</strong> يوم من السنة الثانية، <strong>${P.year10Days}</strong> يوم بعد <strong>${P.tenYearThreshold}</strong> سنة خدمة أو عند سن <strong>${P.ageThreshold}</strong>، و<strong>${P.disabilityDays}</strong> يوم لذوي الإعاقة والأقزام، وزيادة <strong>${P.hazardExtra}</strong> يوم للأعمال الخطرة أو النائية.<br>
-              أقل من سنة خدمة: نسبة من استحقاق السنة الأولى بعد إتمام <strong>${P.minServiceMonths}</strong> شهور خدمة. الاستحقاق بيتراكم أوتوماتيك من تاريخ التعيين.</p>
+              الرصيد بيتضاف مرة واحدة عند إتمام كل سنة خدمة (مفيش حساب نسبي جوه السنة)، وبيتحسب أوتوماتيك من تاريخ التعيين.</p>
             </div>
             <div class="policy-item">
               <h4>3) الجزاءات بالأيام</h4>
@@ -3393,7 +3405,7 @@
             <code>استحقاق متراكم من تاريخ التعيين</code> + <code>الرصيد المُرحّل</code> − <code>الإجازات المدفوعة والعارضة المستخدمة</code>
           </div>
           <p class="note-line">
-            الاستحقاق بيتراكم شهر بشهر من تاريخ التعيين: ${P.year1Days} يوم في السنة الأولى، ${P.year2Days} يوم من السنة الثانية، ${P.year10Days} يوم بعد ${P.tenYearThreshold} سنة خدمة أو عند سن ${P.ageThreshold}، ${P.disabilityDays} يوم لذوي الإعاقة والأقزام، وزيادة ${P.hazardExtra} يوم للأعمال الخطرة أو النائية (اختيار للعضو). أقل من سنة خدمة: نسبة من السنة الأولى بعد إتمام ${P.minServiceMonths} شهور.
+            الاستحقاق بيتضاف مرة واحدة عند إتمام كل سنة خدمة: ${P.year1Days} يوم عن السنة الأولى، ${P.year2Days} يوم عن كل سنة بعدها، ${P.year10Days} يوم بعد ${P.tenYearThreshold} سنة خدمة أو عند سن ${P.ageThreshold}، ${P.disabilityDays} يوم لذوي الإعاقة والأقزام، وزيادة ${P.hazardExtra} يوم للأعمال الخطرة أو النائية (اختيار للعضو). مفيش استحقاق قبل إتمام أول سنة، ومفيش حساب نسبي جوه السنة.
             العارضة بتتحسب من الرصيد (م128): ${P.casualPerYear} يوم في السنة، و${P.maxCasual} يوم في الطلب الواحد.
             الراحة الأسبوعية والعطلات الرسمية مش بتتحسب ضمن أيام الإجازة أصلًا.
           </p>`;
