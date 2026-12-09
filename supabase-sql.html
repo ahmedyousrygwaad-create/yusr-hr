@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كود Supabase</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#0b0f0e;color:#e8f0ec;margin:0;padding:18px}
+h1{font-size:20px;margin:0 0 6px}
+p{color:#9fb3aa;font-size:14px;margin:0 0 14px;line-height:1.6}
+button{width:100%;padding:18px;font-size:20px;font-weight:700;border:0;border-radius:14px;background:#2fbf71;color:#04120a;margin-bottom:14px}
+textarea{width:100%;height:340px;box-sizing:border-box;font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#111a17;color:#cfe3da;border:1px solid #223344;border-radius:12px;padding:10px;direction:ltr;text-align:left}
+.ok{color:#2fbf71;font-weight:700}
+</style></head><body>
+<h1>كود قاعدة البيانات</h1>
+<p>1. اضغط الزرار الأخضر تحت.<br>2. ارجع لـ Supabase ثم SQL Editor ثم New query.<br>3. اضغط في المساحة الفاضية واختار Paste، وبعدين Run.</p>
+<button id="b" onclick="cp()">انسخ الكود</button>
+<div id="m"></div>
+<textarea id="t" spellcheck="false">create extension if not exists pgcrypto;
+create table if not exists public.workspaces(id uuid primary key default gen_random_uuid(),name text not null default &#x27;شركة مصر البهية&#x27;,data jsonb not null default &#x27;{}&#x27;::jsonb,rev bigint not null default 1,updated_at timestamptz not null default now(),updated_by uuid);
+create table if not exists public.members(user_id uuid primary key references auth.users(id) on delete cascade,workspace_id uuid not null references public.workspaces(id) on delete cascade,email text not null,name text,role text not null default &#x27;member&#x27;,created_at timestamptz not null default now());
+alter table public.workspaces enable row level security;
+alter table public.members enable row level security;
+create or replace function public.current_workspace() returns uuid language sql stable security definer set search_path=public as $$select workspace_id from public.members where user_id=auth.uid() limit 1$$;
+create or replace function public.claim_workspace() returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_ws uuid; v_role text; v_email text; v_uid uuid:=auth.uid();
+begin
+ if v_uid is null then raise exception &#x27;no_auth&#x27;; end if;
+ select workspace_id,role into v_ws,v_role from public.members where user_id=v_uid;
+ if v_ws is not null then return jsonb_build_object(&#x27;workspace_id&#x27;,v_ws,&#x27;role&#x27;,v_role); end if;
+ select email into v_email from auth.users where id=v_uid;
+ select id into v_ws from public.workspaces order by created_at limit 1;
+ if v_ws is null then insert into public.workspaces(name) values(&#x27;شركة مصر البهية&#x27;) returning id into v_ws; end if;
+ v_role:=case when (select count(*) from public.members)=0 then &#x27;admin&#x27; else &#x27;member&#x27; end;
+ insert into public.members(user_id,workspace_id,email,role) values(v_uid,v_ws,coalesce(v_email,&#x27;&#x27;),v_role);
+ return jsonb_build_object(&#x27;workspace_id&#x27;,v_ws,&#x27;role&#x27;,v_role);
+end $$;
+create or replace function public.save_workspace(p_data jsonb,p_base_rev bigint) returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_ws uuid; v_rev bigint; v_up timestamptz;
+begin
+ v_ws:=public.current_workspace();
+ if v_ws is null then raise exception &#x27;no_workspace&#x27;; end if;
+ update public.workspaces set data=p_data,rev=rev+1,updated_at=now(),updated_by=auth.uid() where id=v_ws and rev=p_base_rev returning rev,updated_at into v_rev,v_up;
+ if v_rev is null then
+  select rev,updated_at into v_rev,v_up from public.workspaces where id=v_ws;
+  return jsonb_build_object(&#x27;ok&#x27;,false,&#x27;conflict&#x27;,true,&#x27;rev&#x27;,v_rev,&#x27;updated_at&#x27;,v_up);
+ end if;
+ return jsonb_build_object(&#x27;ok&#x27;,true,&#x27;rev&#x27;,v_rev,&#x27;updated_at&#x27;,v_up);
+end $$;
+create or replace function public.admin_create_user(p_email text,p_password text,p_name text default null) returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+declare v_ws uuid; v_role text; v_uid uuid:=gen_random_uuid(); v_email text:=lower(btrim(coalesce(p_email,&#x27;&#x27;)));
+begin
+ select workspace_id,role into v_ws,v_role from public.members where user_id=auth.uid();
+ if v_ws is null or v_role&lt;&gt;&#x27;admin&#x27; then raise exception &#x27;غير مصرح&#x27;; end if;
+ if v_email=&#x27;&#x27; or length(coalesce(p_password,&#x27;&#x27;))&lt;6 then raise exception &#x27;بيانات غير مكتملة&#x27;; end if;
+ if exists(select 1 from public.members where lower(email)=v_email) then raise exception &#x27;البريد مستخدم بالفعل&#x27;; end if;
+ if exists(select 1 from auth.users where lower(email)=v_email) then raise exception &#x27;البريد مستخدم بالفعل&#x27;; end if;
+ insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at,raw_app_meta_data,raw_user_meta_data,confirmation_token,recovery_token,email_change_token_new,email_change)
+ values(&#x27;00000000-0000-0000-0000-000000000000&#x27;,v_uid,&#x27;authenticated&#x27;,&#x27;authenticated&#x27;,v_email,crypt(p_password,gen_salt(&#x27;bf&#x27;)),now(),now(),now(),&#x27;{&quot;provider&quot;:&quot;email&quot;,&quot;providers&quot;:[&quot;email&quot;]}&#x27;::jsonb,jsonb_build_object(&#x27;name&#x27;,p_name),&#x27;&#x27;,&#x27;&#x27;,&#x27;&#x27;,&#x27;&#x27;);
+ if exists(select 1 from information_schema.columns where table_schema=&#x27;auth&#x27; and table_name=&#x27;identities&#x27; and column_name=&#x27;provider_id&#x27;) then
+insert into auth.identities(id,provider_id,user_id,identity_data,provider,last_sign_in_at,created_at,updated_at) values(gen_random_uuid(),v_uid::text,v_uid,jsonb_build_object(&#x27;sub&#x27;,v_uid::text,&#x27;email&#x27;,v_email,&#x27;email_verified&#x27;,true),&#x27;email&#x27;,now(),now(),now());
+ else
+  insert into auth.identities(id,user_id,identity_data,provider,last_sign_in_at,created_at,updated_at) values(v_uid::text,v_uid,jsonb_build_object(&#x27;sub&#x27;,v_uid::text,&#x27;email&#x27;,v_email,&#x27;email_verified&#x27;,true),&#x27;email&#x27;,now(),now(),now());
+ end if;
+ insert into public.members(user_id,workspace_id,email,name,role) values(v_uid,v_ws,v_email,p_name,&#x27;member&#x27;);
+ return jsonb_build_object(&#x27;ok&#x27;,true,&#x27;user_id&#x27;,v_uid);
+end $$;
+drop policy if exists ws_select on public.workspaces;
+create policy ws_select on public.workspaces for select to authenticated using(id=public.current_workspace());
+drop policy if exists ws_update on public.workspaces;
+create policy ws_update on public.workspaces for update to authenticated using(id=public.current_workspace()) with check(id=public.current_workspace());
+drop policy if exists mem_select on public.members;
+create policy mem_select on public.members for select to authenticated using(workspace_id=public.current_workspace());
+grant usage on schema public to authenticated;
+grant select,update on public.workspaces to authenticated;
+grant select on public.members to authenticated;
+grant execute on function public.save_workspace(jsonb,bigint),public.claim_workspace(),public.admin_create_user(text,text,text),public.current_workspace() to authenticated;
+</textarea>
+<script>
+function cp(){
+ var t=document.getElementById('t');
+ t.focus(); t.select(); t.setSelectionRange(0,999999);
+ var ok=false;
+ try{ ok=document.execCommand('copy'); }catch(e){}
+ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t.value).then(done,function(){ if(ok)done(); }); }
+ else if(ok){ done(); }
+}
+function done(){ document.getElementById('m').innerHTML='<p class="ok">اتنسخ. ارجع لـ Supabase واعمل Paste.</p>'; }
+</script>
+</body></html>
