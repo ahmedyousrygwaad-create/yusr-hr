@@ -535,6 +535,8 @@
         <span id="sync-pill" class="sync-pill">جاهز</span>
         <button type="button" class="btn btn-teal" id="top-export-csv">تصدير الرواتب (Excel)</button>
         <button type="button" class="btn btn-outline" id="top-backup-json">نسخة احتياطية</button>
+        <button type="button" class="btn btn-outline" id="top-restore-json">استرجاع نسخة احتياطية</button>
+        <input type="file" id="top-restore-file" accept=".json,application/json" style="display:none" />
         <button type="button" class="btn btn-outline" id="top-lock-session">قفل / تسجيل خروج</button>
         <button type="button" class="btn btn-danger" id="top-clear-all">تفريغ الكل</button>
       </div>
@@ -2530,11 +2532,11 @@ window.YSR = (function () {
     if (!r.ok) throw new Error(errText(r));
     return r.data || {};
   }
-  async function claim() {
-    if (!(await ensureToken())) throw new Error('no_session');
-    var r = await call('/rest/v1/rpc/claim_workspace', { method: 'POST', body: {} });
+  async function membership() {
+    if (!(await ensureToken())) return null;
+    var r = await call('/rest/v1/rpc/my_membership', { method: 'POST', body: {} });
     if (!r.ok) throw new Error(errText(r));
-    return r.data || {};
+    return r.data || null;
   }
   async function listMembers() {
     if (!(await ensureToken())) throw new Error('no_session');
@@ -2566,7 +2568,7 @@ window.YSR = (function () {
     fetchWorkspace: fetchWorkspace,
     fetchRev: fetchRev,
     saveWorkspace: saveWorkspace,
-    claim: claim,
+    membership: membership,
     listMembers: listMembers,
     createMember: createMember,
     me: me
@@ -5097,6 +5099,45 @@ window.YSR = (function () {
       a.click();
     }
 
+    function restoreJSONFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        let obj = null;
+        try { obj = JSON.parse(String(reader.result || '')); } catch (e) { obj = null; }
+        if (!obj || typeof obj !== 'object') { window.alert('الملف ده مش نسخة احتياطية صحيحة.'); return; }
+        const src = (obj.state && typeof obj.state === 'object') ? obj.state : obj;
+        if (!Array.isArray(src.employees)) { window.alert('الملف مفيهوش قائمة موظفين.'); return; }
+        const nEmp = src.employees.length;
+        if (!window.confirm('هيتم استبدال البيانات اللي على الشاشة ببيانات الملف (' + nEmp + ' موظف). متأكد؟')) return;
+        const keepUser = state.sessionVerifiedUser;
+        const keepConsent = state.sessionConsentAgreed;
+        const keepActive = state.activeUsername;
+        const keepUsers = JSON.parse(JSON.stringify(state.users || []));
+        const next = JSON.parse(JSON.stringify(initialState));
+        Object.keys(src).forEach(function (k) {
+          if (k === 'users' || k === 'activeUsername' || k === 'formDrafts' || k === 'aiConfig') return;
+          if (/^session/i.test(k)) return;
+          next[k] = src[k];
+        });
+        if (src.settings && typeof src.settings === 'object') {
+          const st = Object.assign({}, src.settings);
+          delete st.aiApiKey; delete st.apiKey; delete st.apiToken;
+          next.settings = Object.assign({}, initialState.settings, st);
+        }
+        next.users = keepUsers.length ? keepUsers : next.users;
+        next.activeUsername = keepActive;
+        next.sessionVerifiedUser = keepUser || null;
+        next.sessionConsentAgreed = !!keepConsent;
+        state = next;
+        saveState();
+        try { renderAll(); } catch (e) { console.error('render after restore', e); }
+        checkSessionGate();
+        showFeedback('emp-feedback', 'تم استرجاع النسخة الاحتياطية: ' + nEmp + ' موظف. جاري الحفظ على السيرفر...', false);
+      };
+      reader.readAsText(file);
+    }
+
     function backupJSON() {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
@@ -5149,7 +5190,12 @@ window.YSR = (function () {
       showFeedback('login-feedback', 'جاري تسجيل الدخول...', false);
       try {
         await window.YSR.signIn(uname, pass);
-        try { await window.YSR.claim(); } catch (e) {}
+        let mem = null, memChecked = false;
+        try { mem = await window.YSR.membership(); memChecked = true; } catch (e) { memChecked = false; }
+        if (memChecked && !mem) {
+          showFeedback('login-feedback', 'الحساب ده لسه مش مضاف على الشركة. كلم مدير النظام يضيفك من شاشة «الإعدادات والمستخدمين».', true);
+          return;
+        }
         let me = null;
         try { me = await window.YSR.me(); } catch (e) {}
         const label = (me && (me.name || me.email)) || uname;
@@ -6091,6 +6137,15 @@ window.YSR = (function () {
         if (el) { el.value = ''; renderAll(); }
       });
       document.getElementById('top-backup-json')?.addEventListener('click', backupJSON);
+      document.getElementById('top-restore-json')?.addEventListener('click', function () {
+        const f = document.getElementById('top-restore-file');
+        if (f) f.click();
+      });
+      document.getElementById('top-restore-file')?.addEventListener('change', function (ev) {
+        const f = ev.target && ev.target.files && ev.target.files[0];
+        restoreJSONFile(f);
+        if (ev.target) ev.target.value = '';
+      });
       document.getElementById('top-clear-all')?.addEventListener('click', clearAllData);
       document.getElementById('login-form')?.addEventListener('submit', handleLoginSubmit);
       document.getElementById('top-lock-session')?.addEventListener('click', lockSession);
@@ -9740,7 +9795,14 @@ window.YSR = (function () {
     pollTimer = setInterval(pollOnce, POLL_MS);
     setPill('saving', 'جاري تحميل البيانات...');
     try {
-      try { await window.YSR.claim(); } catch (e) {}
+      var mem = null, memChecked = false;
+      try { mem = await window.YSR.membership(); memChecked = true; } catch (e) { memChecked = false; }
+      if (memChecked && !mem) {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        running = false;
+        setPill('error', 'الحساب مش مضاف على الشركة — كلم المدير');
+        return;
+      }
       var row = await window.YSR.fetchWorkspace();
       if (!row) { setPill('error', 'مفيش مساحة بيانات'); return; }
       var remoteRev = Number(row.rev) || 0;
